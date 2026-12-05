@@ -6,6 +6,8 @@
   "mixins": [],
   "client": [
     "KeyboardInputMixin",
+    "LocalPlayerSwimMixin",
+    "PlayerSwimMixin",
     "ClientCommonPacketListenerMixin",
     "JoinMultiplayerScreenMixin",
     "ClientPacketListenerMixin",
