@@ -44,6 +44,7 @@ subprojects {
 		// Compile-only bridge types for @Redirect handler signatures.
 		// These mods are soft dependencies at runtime (skipped by the mixin plugin).
 		compileOnly fileTree(dir: rootProject.file('libs'), include: 'minihud-*.jar')
+		compileOnly fileTree(dir: rootProject.file('libs'), include: 'lpctools-*.jar')
 	}
 
 	sourceSets {

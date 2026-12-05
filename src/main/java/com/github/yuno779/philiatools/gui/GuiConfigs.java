@@ -68,8 +68,19 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
         }
         else if (tab == ConfigGuiTab.GENERAL)
         {
-            // 通用目前只有 MiniHUD 世界种子。
-            return ConfigOptionWrapper.createFor(List.<IConfigBase>of(Configs.Features.MINIHUD_SEED));
+            // LPCTools GUI position/size sliders come first, then the
+            // quick-shulker parameters and the MiniHUD seed.
+            return ConfigOptionWrapper.createFor(List.<IConfigBase>of(
+                    Configs.Features.LPC_GUI_X,
+                    Configs.Features.LPC_GUI_Y,
+                    Configs.Features.LPC_GUI_SCALE,
+                    Configs.Features.LPC_QUICK_SHULKER_COOLDOWN,
+                    Configs.Features.LPC_QUICK_SHULKER_TIMEOUT,
+                    Configs.Features.LPC_QUICK_SHULKER_AUTO_CLOSE,
+                    Configs.Features.LPC_QUICK_SHULKER_DURABLE_GUARD,
+                    Configs.Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD,
+                    Configs.Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX,
+                    Configs.Features.MINIHUD_SEED));
         }
         else if (tab == ConfigGuiTab.FEATURES)
         {
