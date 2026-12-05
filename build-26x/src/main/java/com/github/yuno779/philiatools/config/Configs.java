@@ -1,0 +1,145 @@
+package com.github.yuno779.philiatools.config;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import com.google.common.collect.ImmutableList;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import com.github.yuno779.philiatools.Reference;
+import com.github.yuno779.philiatools.PhiliaTools;
+import fi.dy.masa.malilib.config.ConfigUtils;
+import fi.dy.masa.malilib.config.IConfigBase;
+import fi.dy.masa.malilib.config.IConfigHandler;
+import fi.dy.masa.malilib.config.options.ConfigBoolean;
+import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigString;
+import fi.dy.masa.malilib.util.FileUtils;
+
+public class Configs implements IConfigHandler
+{
+    public static final Configs INSTANCE = new Configs();
+
+    public static final class Features
+    {
+        // Every feature is OFF by default. With this mod installed and no
+        // manual opt-in the game behaves exactly like vanilla.
+        public static final ConfigBooleanHotkeyed FLIGHT = toggle("flightEnabled", false);
+        public static final ConfigBooleanHotkeyed MINING_SPEED = toggle("miningSpeedEnabled", false);
+        public static final ConfigBooleanHotkeyed PATH_PLACE = toggle("pathPlaceEnabled", false);
+        public static final ConfigBooleanHotkeyed PATH_PLACE_PREDICT = toggle("pathPlacePredict", false);
+        public static final ConfigBooleanHotkeyed MOVE_MODE = toggle("moveModeEnabled", false);
+        public static final ConfigBooleanHotkeyed WATER_INFO = toggle("waterInfoEnabled", false);
+        public static final ConfigBooleanHotkeyed TRIDENT_INFO = toggle("tridentInfoEnabled", false);
+        public static final ConfigBooleanHotkeyed SERVER_LIST_REFRESH = toggle("serverListRefreshEnabled", false);
+        public static final ConfigBooleanHotkeyed SKIN_DOWNLOAD = toggle("skinDownloadEnabled", false);
+        public static final ConfigBooleanHotkeyed BLOCK_MAP_ART = toggle("blockMapArtEnabled", false);
+        // Feature A: use the vanilla structure debug subscription + a user-supplied
+        // seed so MiniHUD can show structure boxes WITHOUT ServUX. When a real
+        // ServUX server is detected this bridge stays completely out of the way.
+
+        // Feature B: remember the user's Litematica entity-sync toggle so it
+        // stays on across servers. Fully independent of the MiniHUD feature.
+        public static final ConfigBooleanHotkeyed LITEMATICA_SYNC_FIX = toggle("litematicaSyncFixEnabled", false);
+
+        // 内部持久化状态：记录用户在投影里对「实体数据同步」的手动意图。
+        // 不显示在设置界面，但要随配置一起保存，以跨会话遵守"手动关闭一直保持关闭"。
+        public static final ConfigBoolean LITEMATICA_SYNC_INTENT =
+                new ConfigBoolean("litematicaEntitySyncIntent", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
+                FLIGHT, MINING_SPEED, PATH_PLACE, PATH_PLACE_PREDICT,
+                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, LITEMATICA_SYNC_FIX);
+
+        public static final List<IConfigBase> OPTIONS = ImmutableList.of(
+                FLIGHT, MINING_SPEED, PATH_PLACE, PATH_PLACE_PREDICT,
+                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, LITEMATICA_SYNC_FIX);
+
+        private Features()
+        {
+        }
+    }
+
+    public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.<IConfigBase>builder()
+            .addAll(Features.OPTIONS)
+            .addAll(Hotkeys.HOTKEY_LIST)
+            .build();
+
+    private static final List<IConfigBase> FEATURES_AND_GENERAL = ImmutableList.<IConfigBase>builder()
+            .addAll(Features.OPTIONS)
+            .add(Features.LITEMATICA_SYNC_INTENT)
+            .build();
+
+    /**
+     * Feature toggles are ConfigBooleanHotkeyed so MaLiLib renders the familiar
+     * "toggle | hotkey editor | reset" row layout used by Tweakeroo and friends.
+     * Hotkeys are empty by default - they only work once the user binds one.
+     */
+    private static ConfigBooleanHotkeyed toggle(String name, boolean defaultValue)
+    {
+        return new ConfigBooleanHotkeyed(name, defaultValue, "").apply(Reference.CONFIG_PREFIX_GENERIC);
+    }
+
+    @Override
+    public void load()
+    {
+        Path configFile = FileUtils.getConfigDirectoryAsPath().resolve(Reference.CONFIG_FILE);
+
+        if (!Files.exists(configFile) || !Files.isRegularFile(configFile))
+        {
+            return;
+        }
+
+        try (Reader reader = Files.newBufferedReader(configFile))
+        {
+            JsonElement element = JsonParser.parseReader(reader);
+
+            if (element != null && element.isJsonObject())
+            {
+                JsonObject root = element.getAsJsonObject();
+                // 兼容旧版本写出的 "Features" 分组，新文件按 Masa 系规范使用 "Generic"。
+                String genericKey = root.has("Generic") ? "Generic" : "Features";
+                ConfigUtils.readConfigBase(root, genericKey, FEATURES_AND_GENERAL);
+                ConfigUtils.readConfigBase(root, "Hotkeys", Hotkeys.HOTKEY_LIST);
+            }
+        }
+        catch (Exception e)
+        {
+            PhiliaTools.LOGGER.error("Failed to load configs from '{}'", configFile, e);
+        }
+    }
+
+    @Override
+    public void save()
+    {
+        Path dir = FileUtils.getConfigDirectoryAsPath();
+
+        try
+        {
+            Files.createDirectories(dir);
+            JsonObject root = new JsonObject();
+            ConfigUtils.writeConfigBase(root, "Generic", FEATURES_AND_GENERAL);
+            ConfigUtils.writeConfigBase(root, "Hotkeys", Hotkeys.HOTKEY_LIST);
+
+            Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            try (Writer writer = Files.newBufferedWriter(dir.resolve(Reference.CONFIG_FILE)))
+            {
+                gson.toJson(root, writer);
+            }
+        }
+        catch (Exception e)
+        {
+            PhiliaTools.LOGGER.error("Failed to save configs to '{}'", dir, e);
+        }
+    }
+}

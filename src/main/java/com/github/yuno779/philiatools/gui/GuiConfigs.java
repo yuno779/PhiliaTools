@@ -1,20 +1,97 @@
 package com.github.yuno779.philiatools.gui;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.github.yuno779.philiatools.Reference;
 import com.github.yuno779.philiatools.config.Configs;
-import fi.dy.masa.malilib.gui.GuiConfigsBase;
+import com.github.yuno779.philiatools.config.Hotkeys;
 
-public class GuiConfigs extends GuiConfigsBase
+import fi.dy.masa.malilib.config.IConfigBase;
+import fi.dy.masa.malilib.gui.GuiConfigsBase;
+import fi.dy.masa.malilib.gui.button.ButtonBase;
+import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.interfaces.IConfigGuiAllTab;
+import fi.dy.masa.malilib.util.StringUtils;
+
+/**
+ * Masa 系通用配置页面：全部 / 通用 / 功能 / 热键 四个分页。
+ * 全部：所有配置项；通用：MiniHUD 种子；功能：所有功能开关；热键：动作热键。
+ * 与 Tweakeroo 等 Masa 系 Mod 保持相同的构造参数、分页按钮和翻译键规范，
+ * 以免 PhiliaUI 接管布局后出现条目错位。
+ */
+public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
 {
+    private static ConfigGuiTab tab = ConfigGuiTab.ALL;
+
     public GuiConfigs()
     {
-        super(10, 50, Reference.MOD_ID, null, "philiatools.gui.title.configs");
+        super(10, 50, Reference.MOD_ID, null, "philiatools.gui.title.configs", Reference.MOD_VERSION);
+    }
+
+    @Override
+    public void initGui()
+    {
+        super.initGui();
+        this.clearOptions();
+
+        int x = 10;
+        int y = 26;
+
+        for (ConfigGuiTab tab : ConfigGuiTab.values())
+        {
+            if (!this.useAllTab() && tab == ConfigGuiTab.ALL)
+            {
+                continue;
+            }
+
+            x += this.createButton(x, y, -1, tab);
+        }
+    }
+
+    private int createButton(int x, int y, int width, ConfigGuiTab tab)
+    {
+        ButtonGeneric button = new ButtonGeneric(x, y, width, 20, tab.getDisplayName());
+        button.setEnabled(GuiConfigs.tab != tab);
+        this.addButton(button, new ButtonListener(tab, this));
+
+        return button.getWidth() + 2;
     }
 
     @Override
     public List<ConfigOptionWrapper> getConfigs()
+    {
+        if (tab == ConfigGuiTab.ALL)
+        {
+            return this.getAllConfigs();
+        }
+        else if (tab == ConfigGuiTab.GENERAL)
+        {
+            // 通用目前只有 MiniHUD 世界种子。
+            return ConfigOptionWrapper.createFor(List.<IConfigBase>of(Configs.Features.MINIHUD_SEED));
+        }
+        else if (tab == ConfigGuiTab.FEATURES)
+        {
+            // 一般功能开关（Tweakeroo 式的开关 + 热键编辑行）。
+            return ConfigOptionWrapper.createFor(Configs.Features.OPTIONS);
+        }
+        else if (tab == ConfigGuiTab.HOTKEYS)
+        {
+            return ConfigOptionWrapper.createFor(Hotkeys.HOTKEY_LIST);
+        }
+
+        return this.getAllConfigs();
+    }
+
+    @Override
+    public boolean useAllTab()
+    {
+        return true;
+    }
+
+    @Override
+    public List<ConfigOptionWrapper> getAllConfigs()
     {
         return ConfigOptionWrapper.createFor(Configs.OPTIONS);
     }
@@ -22,12 +99,47 @@ public class GuiConfigs extends GuiConfigsBase
     @Override
     protected int getConfigWidth()
     {
-        return 330;
+        return tab == ConfigGuiTab.HOTKEYS ? 230 : 260;
     }
 
     @Override
     protected boolean useKeybindSearch()
     {
         return true;
+    }
+
+    private record ButtonListener(ConfigGuiTab tab, GuiConfigs parent) implements IButtonActionListener
+    {
+        @Override
+        public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+        {
+            GuiConfigs.tab = this.tab;
+            this.parent.reCreateListWidget(); // 应用新的配置列宽
+            if (this.parent.getListWidget() != null)
+            {
+                this.parent.getListWidget().resetScrollbarPosition();
+            }
+            this.parent.initGui();
+        }
+    }
+
+    public enum ConfigGuiTab
+    {
+        ALL      (IConfigGuiAllTab.getTranslationKey()),
+        GENERAL  ("philiatools.gui.button.config_gui.general"),
+        FEATURES ("philiatools.gui.button.config_gui.features"),
+        HOTKEYS  ("philiatools.gui.button.config_gui.hotkeys");
+
+        private final String translationKey;
+
+        ConfigGuiTab(String translationKey)
+        {
+            this.translationKey = translationKey;
+        }
+
+        public String getDisplayName()
+        {
+            return StringUtils.translate(this.translationKey);
+        }
     }
 }

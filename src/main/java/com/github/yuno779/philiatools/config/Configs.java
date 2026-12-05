@@ -19,6 +19,8 @@ import fi.dy.masa.malilib.config.ConfigUtils;
 import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.IConfigHandler;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
+import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigString;
 import fi.dy.masa.malilib.util.FileUtils;
 
 public class Configs implements IConfigHandler
@@ -27,18 +29,52 @@ public class Configs implements IConfigHandler
 
     public static final class Features
     {
-        public static final ConfigBoolean FLIGHT = bool("flightEnabled", true);
-        public static final ConfigBoolean MINING_SPEED = bool("miningSpeedEnabled", true);
-        public static final ConfigBoolean PATH_PLACE = bool("pathPlaceEnabled", false);
-        public static final ConfigBoolean PATH_PLACE_PREDICT = bool("pathPlacePredict", true);
-        public static final ConfigBoolean MOVE_MODE = bool("moveModeEnabled", true);
-        public static final ConfigBoolean WATER_INFO = bool("waterInfoEnabled", true);
-        public static final ConfigBoolean TRIDENT_INFO = bool("tridentInfoEnabled", true);
-        public static final ConfigBoolean SERVER_LIST_REFRESH = bool("serverListRefreshEnabled", true);
+        // Every feature is OFF by default. With this mod installed and no
+        // manual opt-in the game behaves exactly like vanilla.
+        public static final ConfigBooleanHotkeyed FLIGHT = toggle("flightEnabled", false);
+        public static final ConfigBooleanHotkeyed MINING_SPEED = toggle("miningSpeedEnabled", false);
+        public static final ConfigBooleanHotkeyed PATH_PLACE = toggle("pathPlaceEnabled", false);
+        public static final ConfigBooleanHotkeyed PATH_PLACE_PREDICT = toggle("pathPlacePredict", false);
+        public static final ConfigBooleanHotkeyed MOVE_MODE = toggle("moveModeEnabled", false);
+        public static final ConfigBooleanHotkeyed WATER_INFO = toggle("waterInfoEnabled", false);
+        public static final ConfigBooleanHotkeyed TRIDENT_INFO = toggle("tridentInfoEnabled", false);
+        public static final ConfigBooleanHotkeyed SERVER_LIST_REFRESH = toggle("serverListRefreshEnabled", false);
+        public static final ConfigBooleanHotkeyed SKIN_DOWNLOAD = toggle("skinDownloadEnabled", false);
+        public static final ConfigBooleanHotkeyed BLOCK_MAP_ART = toggle("blockMapArtEnabled", false);
+        // Feature A: use the vanilla structure debug subscription + a user-supplied
+        // seed so MiniHUD can show structure boxes WITHOUT ServUX. When a real
+        // ServUX server is detected this bridge stays completely out of the way.
+        public static final ConfigBooleanHotkeyed MINIHUD_SEED_FIX = toggle("minihudSeedFixEnabled", false);
 
-        public static final List<ConfigBoolean> OPTIONS = ImmutableList.of(
+        // Feature B: remember the user's Litematica entity-sync toggle so it
+        // stays on across servers. Fully independent of the MiniHUD feature.
+        public static final ConfigBooleanHotkeyed LITEMATICA_SYNC_FIX = toggle("litematicaSyncFixEnabled", false);
+
+        // 内部持久化状态：记录用户在投影里对「实体数据同步」的手动意图。
+        // 不显示在设置界面，但要随配置一起保存，以跨会话遵守"手动关闭一直保持关闭"。
+        public static final ConfigBoolean LITEMATICA_SYNC_INTENT =
+                new ConfigBoolean("litematicaEntitySyncIntent", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // 内部持久化状态：结构类型开关是否已完成一次性初始化。
+        // 首次启用功能时打开全部结构类型让框可见；之后永不触碰，
+        // 用户在 MiniHUD 里关掉的类型会一直保持关闭。
+        public static final ConfigBoolean MINIHUD_TYPES_INITIALIZED =
+                new ConfigBoolean("minihudTypesInitialized", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        public static final ConfigString MINIHUD_SEED = new ConfigString("minihudSeed", "")
+                .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
                 FLIGHT, MINING_SPEED, PATH_PLACE, PATH_PLACE_PREDICT,
-                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH);
+                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX);
+
+        public static final List<IConfigBase> OPTIONS = ImmutableList.of(
+                FLIGHT, MINING_SPEED, PATH_PLACE, PATH_PLACE_PREDICT,
+                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX);
 
         private Features()
         {
@@ -47,12 +83,25 @@ public class Configs implements IConfigHandler
 
     public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.<IConfigBase>builder()
             .addAll(Features.OPTIONS)
+            .add(Features.MINIHUD_SEED)
             .addAll(Hotkeys.HOTKEY_LIST)
             .build();
 
-    private static ConfigBoolean bool(String name, boolean defaultValue)
+    private static final List<IConfigBase> FEATURES_AND_GENERAL = ImmutableList.<IConfigBase>builder()
+            .addAll(Features.OPTIONS)
+            .add(Features.MINIHUD_SEED)
+            .add(Features.LITEMATICA_SYNC_INTENT)
+            .add(Features.MINIHUD_TYPES_INITIALIZED)
+            .build();
+
+    /**
+     * Feature toggles are ConfigBooleanHotkeyed so MaLiLib renders the familiar
+     * "toggle | hotkey editor | reset" row layout used by Tweakeroo and friends.
+     * Hotkeys are empty by default - they only work once the user binds one.
+     */
+    private static ConfigBooleanHotkeyed toggle(String name, boolean defaultValue)
     {
-        return new ConfigBoolean(name, defaultValue).apply(Reference.CONFIG_PREFIX);
+        return new ConfigBooleanHotkeyed(name, defaultValue, "").apply(Reference.CONFIG_PREFIX_GENERIC);
     }
 
     @Override
@@ -72,7 +121,9 @@ public class Configs implements IConfigHandler
             if (element != null && element.isJsonObject())
             {
                 JsonObject root = element.getAsJsonObject();
-                ConfigUtils.readConfigBase(root, "Features", Features.OPTIONS);
+                // 兼容旧版本写出的 "Features" 分组，新文件按 Masa 系规范使用 "Generic"。
+                String genericKey = root.has("Generic") ? "Generic" : "Features";
+                ConfigUtils.readConfigBase(root, genericKey, FEATURES_AND_GENERAL);
                 ConfigUtils.readConfigBase(root, "Hotkeys", Hotkeys.HOTKEY_LIST);
             }
         }
@@ -91,7 +142,7 @@ public class Configs implements IConfigHandler
         {
             Files.createDirectories(dir);
             JsonObject root = new JsonObject();
-            ConfigUtils.writeConfigBase(root, "Features", Features.OPTIONS);
+            ConfigUtils.writeConfigBase(root, "Generic", FEATURES_AND_GENERAL);
             ConfigUtils.writeConfigBase(root, "Hotkeys", Hotkeys.HOTKEY_LIST);
 
             Gson gson = new GsonBuilder().setPrettyPrinting().create();

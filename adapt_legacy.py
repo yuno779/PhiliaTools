@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""
+Adapt the 1.21.11 baseline source to older 1.21.X versions.
+Copies root src/ into a target version and applies version-specific API swaps.
+This is a build-time helper; not shipped in the mod jar.
+"""
+import os
+import shutil
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.join(ROOT, "src")
+
+def adapt(target_dir, version):
+    src_dst = os.path.join(target_dir, "src")
+    if os.path.isdir(src_dst):
+        shutil.rmtree(src_dst)
+    shutil.copytree(BASE, src_dst)
+
+    java_root = os.path.join(src_dst, "main", "java")
+    for dirpath, _, files in os.walk(java_root):
+        for name in files:
+            if not name.endswith(".java"):
+                continue
+            path = os.path.join(dirpath, name)
+            with open(path, "r", encoding="utf-8") as f:
+                s = f.read()
+            orig = s
+
+            # ---- 1.21 ~ 1.21.9: Identifier -> ResourceLocation ----------------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9"):
+                s = s.replace("net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceLocation")
+                s = s.replace("Identifier.fromNamespaceAndPath", "ResourceLocation.fromNamespaceAndPath")
+                s = s.replace("Identifier.parse", "ResourceLocation.tryParse")
+                s = s.replace("Identifier.tryParse", "ResourceLocation.tryParse")
+                s = s.replace("Identifier", "ResourceLocation")
+                # ResourceKey.identifier() -> .location()
+                s = s.replace(".identifier()", ".location()")
+
+            # ---- ThrownTrident package move (1.21.11 moved it) ----------------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9"):
+                s = s.replace("net.minecraft.world.entity.projectile.arrow.ThrownTrident",
+                              "net.minecraft.world.entity.projectile.ThrownTrident")
+
+            # ---- malilib < 0.27: no GuiContext / IConfigGuiAllTab -------------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9"):
+                s = s.replace("import fi.dy.masa.malilib.render.GuiContext;",
+                              "import net.minecraft.client.gui.GuiGraphics;")
+                s = s.replace("GuiContext", "GuiGraphics")
+                # IConfigGuiAllTab: older malilib lacks it; drop interface + ALL tab
+                s = s.replace("import fi.dy.masa.malilib.gui.interfaces.IConfigGuiAllTab;\n", "")
+                s = s.replace(" implements IConfigGuiAllTab", "")
+                s = s.replace("ALL      (IConfigGuiAllTab.getTranslationKey()),",
+                              "ALL      (\"philiatools.gui.button.config_gui.all\"),")
+                # Old GuiConfigsBase has no useAllTab()/getAllConfigs() to override.
+                s = s.replace("    @Override\n    public boolean useAllTab()",
+                              "    public boolean useAllTab()")
+                s = s.replace("    @Override\n    public List<ConfigOptionWrapper> getAllConfigs()",
+                              "    public List<ConfigOptionWrapper> getAllConfigs()")
+
+            # ---- getPlayerInfoIgnoreCase only exists from 1.21.9 --------------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6"):
+                s = s.replace("connection.getPlayerInfoIgnoreCase(name)",
+                              "connection.getPlayerInfo(name)")
+
+            # ---- authlib <=6.x: GameProfile.getProperties() not properties() --
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6"):
+                s = s.replace("profile.properties()", "profile.getProperties()")
+
+            # ---- MobEffects renamed in 1.21.5 --------------------------------
+            if version in ("1.21", "1.21.2", "1.21.4"):
+                s = s.replace("MobEffects.HASTE", "MobEffects.DIG_SPEED")
+                s = s.replace("MobEffects.MINING_FATIGUE", "MobEffects.DIG_SLOWDOWN")
+
+            # ---- Equippable component vs ArmorItem (only 1.21.0) -------------
+            if version in ("1.21",):
+                s = s.replace(
+                    "        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);\n"
+                    "        return equippable != null && equippable.slot() == EquipmentSlot.CHEST\n"
+                    "                && equippable.canBeEquippedBy(EntityType.PLAYER);",
+                    "        return stack.getItem() instanceof net.minecraft.world.item.ArmorItem armor\n"
+                    "                && armor.getEquipmentSlot() == EquipmentSlot.CHEST;")
+                s = s.replace("import net.minecraft.world.item.equipment.Equippable;\n", "")
+                s = s.replace("import net.minecraft.core.component.DataComponents;\n", "")
+
+            # ---- getNonEquipmentItems() only exists from 1.21.5 --------------
+            if version in ("1.21", "1.21.2", "1.21.4"):
+                s = s.replace("player.getInventory().getNonEquipmentItems()",
+                              "player.getInventory().items")
+
+            # ---- DynamicTexture: 1.21.5+ has (name, NativeImage) ctor ---------
+            if version in ("1.21", "1.21.2", "1.21.4"):
+                s = s.replace(
+                    "new DynamicTexture(() -> Reference.MOD_ID + \":blocked_map\", image)",
+                    "new DynamicTexture(image)")
+
+            # ---- 1.21.0/1.21.2: older worldgen + pack APIs -------------------
+            if version in ("1.21", "1.21.2"):
+                # Structure.generate(RegistryAccess, ChunkGenerator, BiomeSource,
+                #   RandomState, StructureTemplateManager, long, ChunkPos, int,
+                #   LevelHeightAccessor, Predicate) - no Holder/Structure prefix.
+                s = s.replace(
+                    "                                    StructureStart start = structure.generate(\n"
+                    "                                            structureHolder, dimension, registries, generator, biomeSource,\n"
+                    "                                            randomState, templateManager, seed, new ChunkPos(chunkX, chunkZ),\n"
+                    "                                            0, heightAccessor,\n"
+                    "                                            structure.biomes()::contains);",
+                    "                                    StructureStart start = structure.generate(\n"
+                    "                                            registries, generator, biomeSource,\n"
+                    "                                            randomState, templateManager, seed, new ChunkPos(chunkX, chunkZ),\n"
+                    "                                            0, heightAccessor,\n"
+                    "                                            structure.biomes()::contains);")
+                # PackResources.getMetadataSection uses MetadataSectionSerializer
+                s = s.replace("import net.minecraft.server.packs.metadata.MetadataSectionType;",
+                              "import net.minecraft.server.packs.metadata.MetadataSectionSerializer;")
+                s = s.replace("public <T> T getMetadataSection(MetadataSectionType<T> type)",
+                              "public <T> T getMetadataSection(MetadataSectionSerializer<T> type)")
+
+                # ---- LocalStructureGenerator: 1.21.0 registry/worldgen API ---
+                # lookupOrThrow returns RegistryLookup in 1.21.0's RegistryAccess;
+                # the code needs a concrete Registry -> use registryOrThrow().
+                s = s.replace("registries.lookupOrThrow(Registries.STRUCTURE_SET)",
+                              "registries.registryOrThrow(Registries.STRUCTURE_SET)")
+                s = s.replace("registries.lookupOrThrow(Registries.NOISE_SETTINGS)",
+                              "registries.registryOrThrow(Registries.NOISE_SETTINGS)")
+                s = s.replace("registries.lookupOrThrow(Registries.BIOME)",
+                              "registries.registryOrThrow(Registries.BIOME)")
+                s = s.replace("registries.lookupOrThrow(Registries.NOISE)",
+                              "registries.registryOrThrow(Registries.NOISE)")
+                s = s.replace("registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)",
+                              "registries.registryOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)")
+                s = s.replace("registries.lookupOrThrow(Registries.BLOCK)",
+                              "registries.registryOrThrow(Registries.BLOCK)")
+                # createForNormal wants HolderLookup<StructureSet>; cast Registry.
+                s = s.replace("createForNormal(randomState, seed, biomeSource, structureSets)",
+                              "createForNormal(randomState, seed, biomeSource, (net.minecraft.core.HolderLookup<StructureSet>) structureSets)")
+                # Registry.get(ResourceLocation) returns T in 1.21.0, not Optional.
+                # Use getHolder() so we still get a Holder.Reference.
+                s = s.replace(
+                    "        java.util.Optional<Holder.Reference<NoiseGeneratorSettings>> holder =\n"
+                    "                registry.get(ResourceLocation.tryParse(preset));\n"
+                    "        if (holder.isPresent())\n"
+                    "        {\n"
+                    "            return holder.get();\n"
+                    "        }",
+                    "        java.util.Optional<Holder.Reference<NoiseGeneratorSettings>> holder =\n"
+                    "                registry.getHolder(ResourceLocation.tryParse(preset));\n"
+                    "        if (holder.isPresent())\n"
+                    "        {\n"
+                    "            return holder.get();\n"
+                    "        }")
+                s = s.replace(
+                    "        java.util.Optional<Holder.Reference<NoiseGeneratorSettings>> holder =\n"
+                    "                registry.getOptional(ResourceLocation.tryParse(preset));",
+                    "        java.util.Optional<Holder.Reference<NoiseGeneratorSettings>> holder =\n"
+                    "                registry.getHolder(ResourceLocation.tryParse(preset));")
+                # params.get(ResourceLocation) -> use getHolder(ResourceKey)
+                s = s.replace(
+                    "            java.util.Optional<Holder.Reference<net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList>> preset =\n"
+                    "                    params.get(ResourceLocation.tryParse(presetName));",
+                    "            java.util.Optional<Holder.Reference<net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList>> preset =\n"
+                    "                    params.getHolder(net.minecraft.resources.ResourceKey.create(\n"
+                    "                            net.minecraft.core.registries.Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,\n"
+                    "                            ResourceLocation.tryParse(presetName)));")
+                s = s.replace(
+                    "            java.util.Optional<Holder.Reference<net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList>> preset =\n"
+                    "                    params.getOptional(net.minecraft.resources.ResourceKey.create(\n"
+                    "                            net.minecraft.core.registries.Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,\n"
+                    "                            ResourceLocation.tryParse(presetName)));",
+                    "            java.util.Optional<Holder.Reference<net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList>> preset =\n"
+                    "                    params.getHolder(net.minecraft.resources.ResourceKey.create(\n"
+                    "                            net.minecraft.core.registries.Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,\n"
+                    "                            ResourceLocation.tryParse(presetName)));")
+                # RandomState.create 2nd arg wants HolderGetter<NoiseParameters>
+                s = s.replace(
+                    "            RandomState randomState = RandomState.create(\n"
+                    "                    settings, registries.registryOrThrow(Registries.NOISE), seed);",
+                    "            RandomState randomState = RandomState.create(\n"
+                    "                    settings, (net.minecraft.core.HolderGetter<net.minecraft.world.level.levelgen.synth.NormalNoise.NoiseParameters>) registries.registryOrThrow(Registries.NOISE), seed);")
+                # StructureTemplateManager 4th arg wants HolderGetter<Block>
+                s = s.replace(
+                    "                    registries.registryOrThrow(Registries.BLOCK));",
+                    "                    (net.minecraft.core.HolderGetter<net.minecraft.world.level.block.Block>) registries.registryOrThrow(Registries.BLOCK));")
+
+                # ---- VanillaRegistryRebuilder: 1.21.0 has simpler load API ---
+                # 1.21.0 RegistryDataLoader.load takes (ResourceManager, RegistryAccess, List)
+                # and there is no loadTagsForExistingRegistries/buildUpdatedLookups.
+                s = s.replace(
+                    "                var pendingTags = net.minecraft.tags.TagLoader\n"
+                    "                        .loadTagsForExistingRegistries(rm, staticLayer);\n"
+                    "                List<HolderLookup.RegistryLookup<?>> context =\n"
+                    "                        net.minecraft.tags.TagLoader.buildUpdatedLookups(staticLayer, pendingTags);\n"
+                    "                cached = RegistryDataLoader.load(rm, context, RegistryDataLoader.WORLDGEN_REGISTRIES);",
+                    "                cached = RegistryDataLoader.load(rm, staticLayer, RegistryDataLoader.WORLDGEN_REGISTRIES);")
+
+                # ---- CombinedRegistryAccess: 1.21.0 RegistryAccess needs registry() -
+                if name == "CombinedRegistryAccess.java":
+                    s = s.replace(
+                        "    @Override\n"
+                        "    public <E> Optional<Registry<E>> lookup(ResourceKey<? extends Registry<? extends E>> key)\n"
+                        "    {\n"
+                        "        Optional<Registry<E>> fromPrimary = this.primary.lookup(key);\n"
+                        "        if (fromPrimary.isPresent())\n"
+                        "        {\n"
+                        "            return fromPrimary;\n"
+                        "        }\n"
+                        "        return this.fallback.lookup(key);\n"
+                        "    }",
+                        "    @Override\n"
+                        "    public <E> Optional<Registry<E>> registry(ResourceKey<? extends Registry<? extends E>> key)\n"
+                        "    {\n"
+                        "        Optional<Registry<E>> fromPrimary = this.primary.registry(key);\n"
+                        "        if (fromPrimary.isPresent())\n"
+                        "        {\n"
+                        "            return fromPrimary;\n"
+                        "        }\n"
+                        "        return this.fallback.registry(key);\n"
+                        "    }")
+
+            # ---- 1.21.0: old input system (KeyboardInput extends Input) -------
+            if version in ("1.21",):
+                if name == "KeyboardInputMixin.java":
+                    s = '''package com.github.yuno779.philiatools.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.github.yuno779.philiatools.feature.MovementFeature;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.KeyboardInput;
+
+/** 1.21.0 uses the old client-side Input fields. */
+@Mixin(KeyboardInput.class)
+public class KeyboardInputMixin
+{
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void philiaTools$overrideInput(boolean flag, float partialTick, CallbackInfo ci)
+    {
+        Input input = (Input) (Object) this;
+        boolean forcedJump = MovementFeature.consumeForcedJump();
+        boolean swimming = MovementFeature.isSwimmingActive();
+
+        if (forcedJump || swimming)
+        {
+            input.jumping = true;
+        }
+    }
+}
+'''
+                # 1.21.0 has no MapRenderState; map blocking hooks MapRenderer.render
+                elif name == "MapRendererMixin.java":
+                    s = '''package com.github.yuno779.philiatools.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import com.github.yuno779.philiatools.config.Configs;
+import net.minecraft.client.gui.MapRenderer;
+
+/** 1.21.0: no MapRenderState; cancel map rendering when blocking is on. */
+@Mixin(MapRenderer.class)
+public class MapRendererMixin
+{
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void philiaTools$onRenderMap(com.mojang.blaze3d.vertex.PoseStack poseStack,
+                                          net.minecraft.client.renderer.MultiBufferSource buffers,
+                                          net.minecraft.world.level.saveddata.maps.MapId mapId,
+                                          net.minecraft.world.level.saveddata.maps.MapItemSavedData mapData,
+                                          boolean hideDecorations, int light, CallbackInfo ci)
+    {
+        if (Configs.Features.BLOCK_MAP_ART.getBooleanValue())
+        {
+            ci.cancel();
+        }
+    }
+}
+'''
+                elif name == "MapArtBlocker.java":
+                    s = '''package com.github.yuno779.philiatools.util;
+
+/**
+ * 1.21.0 stub: map art blocking is implemented directly in MapRendererMixin
+ * (which cancels map rendering). This class is kept for API parity.
+ */
+public final class MapArtBlocker
+{
+    private MapArtBlocker()
+    {
+    }
+}
+'''
+
+            if s != orig:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(s)
+    print(f"Adapted {version} -> {src_dst}")
+
+if __name__ == "__main__":
+    version = sys.argv[1]
+    target = os.path.join(ROOT, "versions", version)
+    adapt(target, version)

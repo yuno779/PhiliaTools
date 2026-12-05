@@ -2,13 +2,12 @@ package com.github.yuno779.philiatools.feature;
 
 import com.github.yuno779.philiatools.config.Configs;
 import com.github.yuno779.philiatools.config.Hotkeys;
-import fi.dy.masa.malilib.gui.Message;
-import fi.dy.masa.malilib.util.InfoUtils;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -18,6 +17,8 @@ import net.minecraft.world.item.equipment.Equippable;
  * One shared hotkey:
  *   water -> toggle swimming
  *   lava  -> swap chestplate / elytra and open or close the elytra
+ *
+ * No status messages are shown for any of these toggles.
  */
 public final class MovementFeature
 {
@@ -72,15 +73,10 @@ public final class MovementFeature
             player.setSwimming(swimmingActive);
             player.setSprinting(swimmingActive);
             forcedJumpTicks = 0;
-            InfoUtils.showGuiOrInGameMessage(Message.MessageType.INFO, swimmingActive ? "已开启游泳" : "已取消游泳");
         }
         else if (player.isInLava())
         {
             toggleElytra(player);
-        }
-        else
-        {
-            InfoUtils.showGuiOrInGameMessage(Message.MessageType.WARNING, "该热键仅在水中或岩浆中生效。");
         }
     }
 
@@ -120,14 +116,12 @@ public final class MovementFeature
 
             if (slot < 0)
             {
-                InfoUtils.showGuiOrInGameMessage(Message.MessageType.WARNING, "背包里没有可替换的胸甲。");
                 return;
             }
 
             swapIntoChestSlot(player, slot);
             player.stopFallFlying();
             forcedJumpTicks = 0;
-            InfoUtils.showGuiOrInGameMessage(Message.MessageType.INFO, "已收起鞘翅并换回胸甲");
         }
         else
         {
@@ -136,14 +130,12 @@ public final class MovementFeature
 
             if (slot < 0)
             {
-                InfoUtils.showGuiOrInGameMessage(Message.MessageType.WARNING, "背包里没有可用的鞘翅。");
                 return;
             }
 
             swapIntoChestSlot(player, slot);
             player.startFallFlying();
             forcedJumpTicks = 20;
-            InfoUtils.showGuiOrInGameMessage(Message.MessageType.INFO, "已穿上鞘翅并展开");
         }
     }
 

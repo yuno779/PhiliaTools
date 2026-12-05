@@ -185,15 +185,21 @@ public class HudRenderer implements IRenderer
     {
         if (player.isUsingItem() && player.getUseItem().getItem() instanceof TridentItem)
         {
-            int max = TridentItem.THROW_THRESHOLD_TIME;
-            int remaining = player.getUseItemRemainingTicks();
-            float progress = max <= 0 ? 0 : 1.0F - Math.max(0, Math.min(max, remaining)) / (float) max;
+            ItemStack useItem = player.getUseItem();
+            // Vanilla uses a 72000-tick use duration and throws once
+            // (72000 - remaining) reaches THROW_THRESHOLD_TIME. The old code compared
+            // the raw remaining ticks against the threshold, so the bar stayed empty.
+            int duration = useItem.getUseDuration(player);
+            int elapsed = Math.max(0, duration - player.getUseItemRemainingTicks());
+            int threshold = TridentItem.THROW_THRESHOLD_TIME;
+            float progress = threshold > 0 ? Math.min(1.0F, elapsed / (float) threshold) : 0.0F;
 
             int barWidth = 80;
             int x = centerX - barWidth / 2;
             context.fill(x, y, x + barWidth, y + 6, 0x90000000);
             context.fill(x, y, x + (int) (barWidth * progress), y + 6, 0xFF70D0FF);
-            context.drawCenteredString(mc.font, "三叉戟蓄力", centerX, y - 11, 0xFFFFFFFF);
+            String label = String.format(Locale.ROOT, "三叉戟蓄力 %d%%", (int) (progress * 100));
+            context.drawCenteredString(mc.font, label, centerX, y - 11, 0xFFFFFFFF);
             y += 12;
         }
 

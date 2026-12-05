@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "com.github.yuno779.philiatools.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.github.yuno779.philiatools.mixin.MiniHudMixinPlugin",
+  "mixins": [],
+  "client": [
+    "KeyboardInputMixin",
+    "ClientCommonPacketListenerMixin",
+    "JoinMultiplayerScreenMixin",
+    "ClientPacketListenerMixin",
+    "MapRendererMixin",
+    "MiniHudDataStorageMixin",
+    "MiniHudDataManagerMixin",
+    "LitematicaToggleMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

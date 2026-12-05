@@ -2,8 +2,7 @@ package com.github.yuno779.philiatools.feature;
 
 import com.github.yuno779.philiatools.config.Configs;
 import com.github.yuno779.philiatools.config.Hotkeys;
-import fi.dy.masa.malilib.gui.Message;
-import fi.dy.masa.malilib.util.InfoUtils;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundPlayerAbilitiesPacket;
@@ -36,9 +35,9 @@ public final class FlightFeature
             return;
         }
 
+        // Survival mode never gets flight, and no message is shown when the key is pressed.
         if (!player.isCreative())
         {
-            InfoUtils.showGuiOrInGameMessage(Message.MessageType.WARNING, "仅创造模式可以使用一键起飞/降落。");
             return;
         }
 
@@ -51,13 +50,16 @@ public final class FlightFeature
 
         if (nowFlying)
         {
-            player.setDeltaMovement(player.getDeltaMovement().add(0.0, 0.35, 0.0));
+            // The player is still standing on the ground when the hotkey fires.
+            // Lift slightly and clear onGround so the next movement tick does not
+            // immediately end the flight because the feet are still on a block.
+            player.setPos(player.getX(), player.getY() + 0.12D, player.getZ());
+            player.setOnGround(false);
+            player.setDeltaMovement(player.getDeltaMovement().x, 0.35D, player.getDeltaMovement().z);
         }
         else
         {
             player.setDeltaMovement(player.getDeltaMovement().multiply(1.0, 0.0, 1.0));
         }
-
-        InfoUtils.showGuiOrInGameMessage(Message.MessageType.INFO, nowFlying ? "已起飞" : "已降落");
     }
 }

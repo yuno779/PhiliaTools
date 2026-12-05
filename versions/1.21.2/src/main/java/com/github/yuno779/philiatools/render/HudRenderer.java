@@ -1,0 +1,245 @@
+package com.github.yuno779.philiatools.render;
+
+import java.util.Locale;
+
+import com.github.yuno779.philiatools.config.Configs;
+import fi.dy.masa.malilib.interfaces.IRenderer;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+
+/** All HUD overlays are drawn through MaLiLib's game-overlay render hook. */
+public class HudRenderer implements IRenderer
+{
+    @Override
+    public void onRenderGameOverlayPost(GuiGraphics context)
+    {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+
+        if (player == null || level == null)
+        {
+            return;
+        }
+
+        int centerX = context.guiWidth() / 2;
+        int centerY = context.guiHeight() / 2;
+
+        if (Configs.Features.MINING_SPEED.getBooleanValue())
+        {
+            drawMiningSpeed(context, mc, player, level, centerX, centerY - 44);
+        }
+
+        if (Configs.Features.WATER_INFO.getBooleanValue() && player.isInWater())
+        {
+            drawWaterInfo(context, mc, player, level, 12, context.guiHeight() - 76);
+        }
+
+        if (Configs.Features.TRIDENT_INFO.getBooleanValue())
+        {
+            drawTridentInfo(context, mc, player, level, centerX, centerY + 24);
+        }
+    }
+
+    private static void drawMiningSpeed(GuiGraphics context, Minecraft mc, LocalPlayer player,
+                                        ClientLevel level, int centerX, int y)
+    {
+        boolean haste = player.hasEffect(MobEffects.DIG_SPEED);
+        boolean fatigue = player.hasEffect(MobEffects.DIG_SLOWDOWN);
+        boolean wet = player.isEyeInFluid(FluidTags.WATER);
+        boolean floating = !player.onGround();
+
+        if (!haste && !fatigue && !wet && !floating)
+        {
+            return;
+        }
+
+        if (mc.hitResult == null || mc.hitResult.getType() != HitResult.Type.BLOCK)
+        {
+            return;
+        }
+
+        BlockPos pos = ((BlockHitResult) mc.hitResult).getBlockPos();
+        BlockState state = level.getBlockState(pos);
+
+        if (state.isAir())
+        {
+            return;
+        }
+
+        float progress = state.getDestroyProgress(player, level, pos);
+        float currentBlocksPerSecond = progress * 20.0F;
+        float percent = relativeMiningPercent(player);
+
+        String line1 = String.format(Locale.ROOT, "挖掘速度 %.0f%%", percent);
+        String line2 = percent > 0
+                ? String.format(Locale.ROOT, "当前 %.2f / 之前 %.2f 格/秒",
+                        currentBlocksPerSecond, currentBlocksPerSecond / (percent / 100.0F))
+                : String.format(Locale.ROOT, "当前 %.2f 格/秒", currentBlocksPerSecond);
+
+        drawBox(context, mc, centerX, y, line1, line2);
+    }
+
+    /**
+     * Speed relative to the same situation with no haste/fatigue/water/floating
+     * penalty, i.e. "what percentage of the previous speed".
+     */
+    private static float relativeMiningPercent(LocalPlayer player)
+    {
+        float factor = 1.0F;
+
+        if (MobEffectUtil.hasDigSpeed(player))
+        {
+            factor *= 1.0F + 0.2F * (MobEffectUtil.getDigSpeedAmplification(player) + 1);
+        }
+
+        if (player.hasEffect(MobEffects.DIG_SLOWDOWN))
+        {
+            int amplifier = player.getEffect(MobEffects.DIG_SLOWDOWN).getAmplifier();
+            factor *= switch (amplifier)
+            {
+                case 0 -> 0.3F;
+                case 1 -> 0.09F;
+                case 2 -> 0.0027F;
+                default -> 0.00081F;
+            };
+        }
+
+        if (player.isEyeInFluid(FluidTags.WATER))
+        {
+            factor *= (float) player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED);
+        }
+
+        if (!player.onGround())
+        {
+            factor *= 0.2F;
+        }
+
+        return factor * 100.0F;
+    }
+
+    private static void drawBox(GuiGraphics context, Minecraft mc, int centerX, int y, String line1, String line2)
+    {
+        int width = Math.max(mc.font.width(line1), mc.font.width(line2)) + 12;
+        int x = centerX - width / 2;
+        context.fill(x, y, x + width, y + 27, 0x90000000);
+        context.drawString(mc.font, line1, x + 6, y + 4, 0xFFFFFFFF);
+        context.drawString(mc.font, line2, x + 6, y + 15, 0xFFFFA0A0);
+    }
+
+    private static void drawWaterInfo(GuiGraphics context, Minecraft mc, LocalPlayer player,
+                                      ClientLevel level, int x, int y)
+    {
+        BlockPos below = null;
+        BlockPos feet = player.blockPosition();
+
+        for (int i = 0; i < 64; i++)
+        {
+            BlockPos pos = feet.below(i + 1);
+            BlockState state = level.getBlockState(pos);
+
+            if (!state.isAir() && !state.getFluidState().isSource())
+            {
+                below = pos;
+                break;
+            }
+        }
+
+        String blockName = below == null ? "未找到池底" : level.getBlockState(below).getBlock().getName().getString();
+        float distance = below == null ? -1 : (float) (player.getY() - (below.getY() + 1));
+        String line1 = String.format(Locale.ROOT, "脚下方块: %s  距离: %.1f 格", blockName, Math.max(0, distance));
+
+        int respiration = enchantmentLevel(player.getItemBySlot(EquipmentSlot.HEAD), Enchantments.RESPIRATION);
+        float maxAir = (300.0F + respiration * 300.0F) / 20.0F;
+        String air = player.hasEffect(MobEffects.WATER_BREATHING)
+                ? "∞"
+                : String.format(Locale.ROOT, "%.1f / %.1f 秒", player.getAirSupply() / 20.0F, maxAir);
+        String line2 = "氧气: " + air;
+
+        int width = Math.max(mc.font.width(line1), mc.font.width(line2)) + 12;
+        context.fill(x, y, x + width, y + 27, 0x90000000);
+        context.drawString(mc.font, line1, x + 6, y + 4, 0xFFFFFFFF);
+        context.drawString(mc.font, line2, x + 6, y + 15, 0xFFA0D0FF);
+    }
+
+    private static void drawTridentInfo(GuiGraphics context, Minecraft mc, LocalPlayer player,
+                                        ClientLevel level, int centerX, int y)
+    {
+        if (player.isUsingItem() && player.getUseItem().getItem() instanceof TridentItem)
+        {
+            ItemStack useItem = player.getUseItem();
+            // Vanilla uses a 72000-tick use duration and throws once
+            // (72000 - remaining) reaches THROW_THRESHOLD_TIME. The old code compared
+            // the raw remaining ticks against the threshold, so the bar stayed empty.
+            int duration = useItem.getUseDuration(player);
+            int elapsed = Math.max(0, duration - player.getUseItemRemainingTicks());
+            int threshold = TridentItem.THROW_THRESHOLD_TIME;
+            float progress = threshold > 0 ? Math.min(1.0F, elapsed / (float) threshold) : 0.0F;
+
+            int barWidth = 80;
+            int x = centerX - barWidth / 2;
+            context.fill(x, y, x + barWidth, y + 6, 0x90000000);
+            context.fill(x, y, x + (int) (barWidth * progress), y + 6, 0xFF70D0FF);
+            String label = String.format(Locale.ROOT, "三叉戟蓄力 %d%%", (int) (progress * 100));
+            context.drawCenteredString(mc.font, label, centerX, y - 11, 0xFFFFFFFF);
+            y += 12;
+        }
+
+        Entity returnTarget = null;
+
+        for (Entity entity : level.entitiesForRendering())
+        {
+            if (entity instanceof ThrownTrident trident
+                    && trident.getOwner() == player
+                    && trident.clientSideReturnTridentTickCount > 0)
+            {
+                returnTarget = trident;
+                break;
+            }
+        }
+
+        if (returnTarget != null)
+        {
+            String text = String.format(Locale.ROOT, "忠诚三叉戟返回: %.1f 格", returnTarget.distanceTo(player));
+            int width = mc.font.width(text) + 12;
+            context.fill(centerX - width / 2, y, centerX + width / 2, y + 14, 0x90000000);
+            context.drawCenteredString(mc.font, text, centerX, y + 2, 0xFFA0FFB0);
+        }
+    }
+
+    private static int enchantmentLevel(ItemStack stack, ResourceKey<Enchantment> key)
+    {
+        if (stack.isEmpty())
+        {
+            return 0;
+        }
+
+        for (var entry : stack.getEnchantments().entrySet())
+        {
+            if (entry.getKey().unwrapKey().filter(key::equals).isPresent())
+            {
+                return entry.getIntValue();
+            }
+        }
+
+        return 0;
+    }
+}

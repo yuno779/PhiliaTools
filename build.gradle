@@ -1,51 +1,85 @@
 plugins {
-	id 'fabric-loom' version '1.19-SNAPSHOT'
-	id 'maven-publish'
+	id 'fabric-loom' version '1.19-SNAPSHOT' apply false
 }
 
-repositories {
-	mavenLocal()
-	maven {
-		url = 'https://masa.dy.fi/maven/sakura-ryoko'
-		content { includeGroupAndSubgroups("fi.dy.masa") }
+// Root project only orchestrates the per-version builds below.
+subprojects {
+	apply plugin: 'fabric-loom'
+	apply plugin: 'maven-publish'
+
+	group = rootProject.group
+	version = rootProject.mod_version
+
+	repositories {
+		mavenLocal()
+		maven {
+			url = 'https://maven.fabricmc.net/'
+		}
+		maven {
+			url = 'https://api.modrinth.com/maven'
+			content { includeGroup('maven.modrinth') }
+		}
+		maven {
+			url = 'https://masa.dy.fi/maven/sakura-ryoko'
+			content { includeGroupAndSubgroups('fi.dy.masa') }
+		}
+		maven {
+			url = 'https://maven.fallenbreath.me/releases'
+			content { includeGroupAndSubgroups('me.fallenbreath') }
+		}
+		flatDir { dirs rootProject.file('libs') }
 	}
-	maven {
-		url = 'https://maven.fallenbreath.me/releases'
-		content { includeGroupAndSubgroups("me.fallenbreath") }
+
+	configurations.all {
+		resolutionStrategy {
+			force("net.fabricmc:fabric-loader:${project.loaderTarget}")
+		}
 	}
-	// Offline fallback: libs/malilib-fabric-1.21.11-<version>.jar
-	flatDir { dirs 'libs' }
-}
 
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	// MaLiLib is the whole UI/config/hotkey foundation, like Tweakeroo and friends.
-	modImplementation "fi.dy.masa.malilib:malilib-fabric-1.21.11:${project.malilib_version}"
-}
-
-base {
-	group = project.group
-	archivesName = project.mod_id + '-fabric-' + project.minecraft_version
-	version = project.mod_version
-}
-
-processResources {
-	inputs.property "mod_version", project.mod_version
-	filesMatching("fabric.mod.json") {
-		expand "mod_version": project.mod_version
+	dependencies {
+		minecraft "com.mojang:minecraft:${project.mcTarget}"
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${project.loaderTarget}"
+		modImplementation "maven.modrinth:malilib:${project.malilibTarget}"
+		// Compile-only bridge types for @Redirect handler signatures.
+		// These mods are soft dependencies at runtime (skipped by the mixin plugin).
+		compileOnly fileTree(dir: rootProject.file('libs'), include: 'minihud-*.jar')
 	}
-}
 
-tasks.withType(JavaCompile).configureEach {
-	options.encoding = "UTF-8"
-	options.release = 21
-}
+	sourceSets {
+		main {
+			java.srcDirs = [project.file('src/main/java').exists() ? project.file('src/main/java') : rootProject.file('src/main/java')]
+			resources.srcDirs = [project.file('src/main/resources').exists() ? project.file('src/main/resources') : rootProject.file('src/main/resources')]
+		}
+	}
 
-java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
-	withSourcesJar()
+	base {
+		archivesName = "${rootProject.mod_id}-fabric-${project.mcTarget}"
+	}
+
+	processResources {
+		inputs.property 'mod_version', rootProject.mod_version
+		inputs.property 'minecraft_dependency', project.mcDependency
+		filesMatching('fabric.mod.json') {
+			expand 'mod_version': rootProject.mod_version,
+					'minecraft_dependency': project.mcDependency
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		options.encoding = 'UTF-8'
+		options.release = 21
+	}
+
+	java {
+		sourceCompatibility = JavaVersion.VERSION_21
+		targetCompatibility = JavaVersion.VERSION_21
+	}
+
+	tasks.register('buildAndCollect', Copy) {
+		group = 'build'
+		dependsOn tasks.named('build')
+		from tasks.named('remapJar').flatMap { it.archiveFile }
+		into rootProject.layout.buildDirectory.dir('libs')
+	}
 }
