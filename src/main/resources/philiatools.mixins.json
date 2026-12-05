@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.github.yuno779.philiatools.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [],
+  "client": [
+    "KeyboardInputMixin",
+    "ClientCommonPacketListenerMixin",
+    "JoinMultiplayerScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
