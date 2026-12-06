@@ -1,0 +1,56 @@
+PhiliaTools
+Copyright (C) 2026 Philia_093
+
+This project is licensed under the GNU Affero General Public License,
+version 3 (AGPL-3.0). See the LICENSE file for the full license text.
+The same license is declared in src/main/resources/fabric.mod.json.
+
+--------------------------------------------------------------------------------
+Third-party code
+--------------------------------------------------------------------------------
+
+1) Litematica Printer (Litematica-Printer-Hana)
+   License: GNU Affero General Public License v3.0 (AGPL-3.0)
+   Authors: aleksilassila, zhaixianyu, BlinkWhite, bunnyi116
+   Source: https://github.com/Yur1Ca/litematica-printer
+
+   The following file is adapted from Litematica Printer's Render2DUtils:
+     - src/main/java/com/github/yuno779/philiatools/util/PrinterRenderBridge.java
+
+     Original: me.aleksilassila.litematica.printer.utils.render.Render2DUtils
+     Changes made in PhiliaTools:
+       * Re-implemented against Mojang-mapped Minecraft 1.21.11 API
+         (GuiGraphics.fill / drawString / pose stack).
+       * Bundled as an in-project utility; no runtime dependency on the
+         printer mod.
+     A per-file attribution header is present at the top of that source file.
+
+   The following files follow the design / integration approach of
+   Litematica-Printer-Hana (ideas only, not verbatim copies):
+     - src/main/java/.../mixin/LpcAutoShulkerScreenMixin.java
+     - src/main/java/.../mixin/LpcContainerPacketMixin.java
+     - src/main/java/.../util/LpcQuickShulkerBridge.java
+     - src/main/java/.../util/LpcHudBridge.java
+     - src/main/java/.../render/HudRenderer.java (LPC panel layout)
+     - src/main/java/.../config/Configs.java (LPC options layout)
+
+--------------------------------------------------------------------------------
+Optional dependencies (not bundled; used through reflection / soft mixins)
+--------------------------------------------------------------------------------
+
+   - LPCTools        - MIT-style / see the upstream project for its license.
+   - MaLiLib         - LGPL-3.0 (runtime dependency).
+   - Litematica      - LGPL-3.0 (runtime dependency of the printer).
+   - Quick Shulker   - used for quick-shulker support when present.
+   - MiniHUD         - used for structure display when present.
+
+   No code from these projects is copied into PhiliaTools. They are only
+   detected at runtime via FabricLoader and accessed through reflection.
+
+--------------------------------------------------------------------------------
+License text
+--------------------------------------------------------------------------------
+
+   Litematica Printer distributes the same AGPL-3.0 license text that is
+   reproduced in this project's LICENSE file. Therefore the adapted code
+   remains under AGPL-3.0, compatible with this project's own license.

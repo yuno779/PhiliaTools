@@ -1,122 +1,86 @@
+/*
+ * Code adapted from Render2DUtils.java of Litematica Printer
+ * (Litematica-Printer-Hana), licensed under the GNU Affero General
+ * Public License v3.0 (AGPL-3.0).
+ * Original authors: aleksilassila, zhaixianyu, BlinkWhite, bunnyi116
+ * Source: https://github.com/Yur1Ca/litematica-printer
+ *
+ * Modifications by PhiliaTools, 2026-12-06:
+ *   - Re-implemented against Mojang-mapped Minecraft 1.21.11 API
+ *     (GuiGraphics.fill / drawString / pose stack).
+ *   - Bundled as an in-project utility; no runtime dependency on the printer mod.
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3.
+ * See LICENSE in the project root for the full license text.
+ */
 package com.github.yuno779.philiatools.util;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
-
 import fi.dy.masa.malilib.render.GuiContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * 反射适配 Litematica-Printer-Hana 的 Render2DUtils,让 LPCTools 面板使用与
- * 打印机 HUD 完全相同的渲染原语(背景、缩放字体、配色)。编译期不链接任何
- * 打印机类,打印机缺失时全部调用静默失效。
+ * 直接照搬 Litematica-Printer-Hana 的 Render2DUtils 渲染实现(AGPL-3.0):
+ * 把 GuiGraphics 的 fill / drawString / 缩放 pose 操作封装成面板渲染原语。
  *
- * 布局与状态显示参考 Litematica-Printer-Hana(AGPL-3.0)。
+ * <p>这是项目自带的代码,编译期与运行期都不依赖打印机 Mod,
+ * 也不需要检查打印机是否安装。布局与状态显示参考
+ * Litematica-Printer-Hana(AGPL-3.0)。</p>
  */
 public final class PrinterRenderBridge
 {
-    private static final String UTILS_CLASS =
-            "me.aleksilassila.litematica.printer.utils.render.Render2DUtils";
-
-    private static boolean resolved;
-    private static boolean available;
-    private static Constructor<?> colorConstructor;
-    private static Method initMethod;
-    private static Method fillMethod;
-    private static Method scaledTextMethod;
+    private static GuiGraphics guiGraphics;
 
     private PrinterRenderBridge()
     {
     }
 
-    public static boolean isAvailable()
-    {
-        resolve();
-        return available;
-    }
-
-    private static void resolve()
-    {
-        if (resolved)
-        {
-            return;
-        }
-        resolved = true;
-
-        try
-        {
-            Class<?> utils = Class.forName(UTILS_CLASS);
-            Class<?> colorClass = Class.forName("java.awt.Color");
-            colorConstructor = colorClass.getConstructor(
-                    int.class, int.class, int.class, int.class);
-
-            // GuiContext 继承 class_332(GuiGraphics),正是 initGuiGraphics 的参数类型。
-            Class<?> guiGraphics = GuiContext.class.getSuperclass();
-            initMethod = utils.getMethod("initGuiGraphics", guiGraphics);
-            fillMethod = utils.getMethod("fill",
-                    int.class, int.class, int.class, int.class, colorClass);
-            scaledTextMethod = utils.getMethod("drawStringScaled",
-                    String.class, int.class, int.class, colorClass,
-                    boolean.class, float.class);
-            available = true;
-        }
-        catch (Throwable ignored)
-        {
-            available = false;
-        }
-    }
-
-    /** 每帧先绑定渲染上下文,与打印机 MixinGui 使用同一个 GuiGraphics。 */
+    /** 对应 Render2DUtils.initGuiGraphics(GuiGraphics)。 */
     public static void prepare(GuiContext context)
     {
-        if (!isAvailable())
+        // MaLiLib 的 GuiContext 继承 GuiGraphics(class_332)。
+        guiGraphics = (GuiGraphics) (Object) context;
+    }
+
+    private static void ensureInitialized()
+    {
+        if (guiGraphics == null)
         {
-            return;
-        }
-        try
-        {
-            initMethod.invoke(null, context);
-        }
-        catch (Throwable ignored)
-        {
+            throw new IllegalStateException("GuiGraphics is null! Call prepare first.");
         }
     }
 
+    /** 对应 Render2DUtils.fill(x1,y1,x2,y2,Color)，用 argb 代替 Color.getRGB()。 */
     public static void fill(int x1, int y1, int x2, int y2, int argb)
     {
-        if (!isAvailable())
-        {
-            return;
-        }
-        try
-        {
-            fillMethod.invoke(null, x1, y1, x2, y2, color(argb));
-        }
-        catch (Throwable ignored)
-        {
-        }
+        ensureInitialized();
+        guiGraphics.fill(x1, y1, x2, y2, argb);
     }
 
+    /** 对应 Render2DUtils.drawString(String,int,int,Color,boolean)。 */
+    private static void drawString(String value, int x, int y, int argb, boolean shadow)
+    {
+        ensureInitialized();
+        guiGraphics.drawString(Minecraft.getInstance().font, value, x, y, argb, shadow);
+    }
+
+    /** 对应 Render2DUtils.drawStringScaled(String,int,int,Color,boolean,float)。 */
     public static void text(String value, int x, int y, int argb, float scale)
     {
-        if (!isAvailable())
+        ensureInitialized();
+
+        if (Math.abs(scale - 1.0f) < 0.001f)
         {
+            drawString(value, x, y, argb, true);
             return;
         }
-        try
-        {
-            scaledTextMethod.invoke(null, value, x, y, color(argb), true, scale);
-        }
-        catch (Throwable ignored)
-        {
-        }
-    }
 
-    private static Object color(int argb) throws Exception
-    {
-        return colorConstructor.newInstance(
-                (argb >>> 16) & 0xFF,
-                (argb >>> 8) & 0xFF,
-                argb & 0xFF,
-                (argb >>> 24) & 0xFF);
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate((float) x, (float) y);
+        guiGraphics.pose().scale(scale, scale);
+        drawString(value, 0, 0, argb, true);
+        guiGraphics.pose().popMatrix();
     }
 }

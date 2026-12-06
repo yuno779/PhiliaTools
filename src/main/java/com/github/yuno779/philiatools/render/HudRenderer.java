@@ -78,14 +78,15 @@ public class HudRenderer implements IRenderer
     private static final int LPC_HUD_BG = 0x6E000000;
 
     /**
-     * LPCTools 状态面板:直接复用打印机 Render2DUtils 的渲染原语绘制,
-     * 位置和大小由「通用」页的滑块控制。编译期不链接打印机类,
-     * 打印机缺失时整块面板静默不显示。
+     * LPCTools 状态面板:使用照搬自打印机 Render2DUtils 的渲染原语绘制,
+     * 位置和大小由「通用」页的滑块控制。渲染代码已内置,
+     * 不依赖投影打印机是否安装。
      */
     private static void drawLpcToolsGui(GuiContext context, Minecraft mc, LpcHudBridge.Snapshot state)
     {
         // 只在至少一个 LPC 工具开启时显示；没有开启任何 LPC 工具时整块面板隐藏。
-        if (!state.available || !state.active || !PrinterRenderBridge.isAvailable())
+        // 渲染实现已内置,不再依赖投影打印机是否安装。
+        if (!state.available || !state.active)
         {
             return;
         }
