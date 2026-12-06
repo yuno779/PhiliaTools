@@ -34,6 +34,30 @@ Third-party code
      - src/main/java/.../render/HudRenderer.java (LPC panel layout)
      - src/main/java/.../config/Configs.java (LPC options layout)
 
+2) Meteor Client (彗星端 upstream)
+   License: GNU General Public License v3.0 (GPL-3.0)
+   Authors: Meteor Development
+   Source: https://github.com/MeteorDevelopment/meteor-client
+
+   The following files follow the design of Meteor Client's SpeedMine module:
+     - src/main/java/com/github/yuno779/philiatools/mixin/QuickMinePlayerMixin.java
+         (Normal mode: getDestroySpeed multiplier with the insta-break guard)
+     - src/main/java/com/github/yuno779/philiatools/mixin/QuickMineGameModeMixin.java
+         (Haste: hidden Haste II; Damage: 70% break-progress threshold)
+     - src/main/java/com/github/yuno779/philiatools/config/QuickMineMode.java
+
+     Original: meteordevelopment.meteorclient.systems.modules.player.SpeedMine
+     Changes made in PhiliaTools:
+       * Re-implemented against Mojang-mapped Minecraft 1.21.11 API and
+         Masa-style MaLiLib config options.
+       * Reduced to four selectable modes (Normal / Haste / Damage / Printer);
+         no event bus or settings API.
+       * GPL-3.0 code is compatible with this project's AGPL-3.0 license.
+
+   Printer mode in QuickMineGameModeMixin follows the Litematica Printer
+   (AGPL-3.0) startDestroyBlock/continueDestroyBlock threshold approach
+   credited above; TweakerooBridge likewise mirrors its ModUtils reflection.
+
 --------------------------------------------------------------------------------
 Optional dependencies (not bundled; used through reflection / soft mixins)
 --------------------------------------------------------------------------------

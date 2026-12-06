@@ -20,7 +20,9 @@ import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.IConfigHandler;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigDouble;
 import fi.dy.masa.malilib.config.options.ConfigInteger;
+import fi.dy.masa.malilib.config.options.ConfigOptionList;
 import fi.dy.masa.malilib.config.options.ConfigString;
 import fi.dy.masa.malilib.util.FileUtils;
 
@@ -51,6 +53,24 @@ public class Configs implements IConfigHandler
         // Feature B: remember the user's Litematica entity-sync toggle so it
         // stays on across servers. Fully independent of the MiniHUD feature.
         public static final ConfigBooleanHotkeyed LITEMATICA_SYNC_FIX = toggle("litematicaSyncFixEnabled", false);
+
+        // Masa mod 列表展示：标题界面右上角列出已加载的 masa 系 Mod 与作者。
+        // 默认开启，与主功能「默认全关」的约定不同——这是纯展示、无副作用。
+        public static final ConfigBooleanHotkeyed MASA_MOD_LIST = toggle("masaModList", true);
+
+        // 显示已开启功能：一个 HUD 覆盖层，列出 masa 全家桶所有已开启的
+        // 布尔开关。筛选条件（全部 / 非默认）在「通用」页调整。
+        public static final ConfigBooleanHotkeyed SHOW_ENABLED_FEATURES = toggle("showEnabledFeatures", false);
+        public static final ConfigOptionList SHOW_ENABLED_FEATURES_FILTER = new ConfigOptionList(
+                "showEnabledFeaturesFilter", EnabledFeaturesFilter.ALL).apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // 快速挖掘：四种互斥算法，开关默认关闭。模式与倍率在「通用」页调整。
+        public static final ConfigBooleanHotkeyed QUICK_MINE = toggle("quickMineEnabled", false);
+        public static final ConfigOptionList QUICK_MINE_MODE = new ConfigOptionList(
+                "quickMineMode", QuickMineMode.NORMAL).apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigDouble QUICK_MINE_MULTIPLIER = new ConfigDouble(
+                "quickMineMultiplier", 1.4, 0.1, 10.0)
+                .apply(Reference.CONFIG_PREFIX_GENERIC);
 
         // LPCTools quick-shulker support. Soft dependency: the switch is red
         // and inert unless both LPCTools and Quick Shulker are installed.
@@ -123,13 +143,13 @@ public class Configs implements IConfigHandler
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
-                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI);
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
-                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI);
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST);
 
         private Features()
         {
@@ -148,6 +168,9 @@ public class Configs implements IConfigHandler
             .add(Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD)
             .add(Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX)
             .add(Features.MINIHUD_SEED)
+            .add(Features.QUICK_MINE_MODE)
+            .add(Features.QUICK_MINE_MULTIPLIER)
+            .add(Features.SHOW_ENABLED_FEATURES_FILTER)
             .addAll(Hotkeys.HOTKEY_LIST)
             .build();
 
@@ -163,6 +186,9 @@ public class Configs implements IConfigHandler
             .add(Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD)
             .add(Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX)
             .add(Features.MINIHUD_SEED)
+            .add(Features.QUICK_MINE_MODE)
+            .add(Features.QUICK_MINE_MULTIPLIER)
+            .add(Features.SHOW_ENABLED_FEATURES_FILTER)
             .add(Features.LITEMATICA_SYNC_INTENT)
             .add(Features.MINIHUD_TYPES_INITIALIZED)
             .build();

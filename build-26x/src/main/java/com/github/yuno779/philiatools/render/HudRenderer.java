@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.github.yuno779.philiatools.config.Configs;
+import com.github.yuno779.philiatools.util.EnabledFeaturesCollector;
 import com.github.yuno779.philiatools.util.LpcHudBridge;
 import com.github.yuno779.philiatools.util.PrinterRenderBridge;
 import fi.dy.masa.malilib.interfaces.IRenderer;
@@ -70,6 +71,76 @@ public class HudRenderer implements IRenderer
         if (Configs.Features.LPC_TOOLS_GUI.getBooleanValue())
         {
             drawLpcToolsGui(context, mc, LpcHudBridge.getSnapshot());
+        }
+
+        if (Configs.Features.SHOW_ENABLED_FEATURES.getBooleanValue())
+        {
+            drawEnabledFeatures(context, mc);
+        }
+    }
+
+    // ---- 显示已开启功能 -------------------------------------------------
+    private static final int EF_PADDING = 5;
+    private static final int EF_LINE_HEIGHT = 11;
+    private static final int EF_BG = 0x6E000000;
+    private static final int EF_REFRESH_TICKS = 20;
+
+    private static List<EnabledFeaturesCollector.Entry> efEntries = new ArrayList<>();
+    private static long efLastRefresh = -1;
+
+    /**
+     * Masa 全家桶「已开启功能」面板：列出所有已开启的布尔开关，按 mod 分组。
+     * 反射收集较贵，按 tick 节流；开关关闭或切出世界时不刷新。
+     */
+    private static void drawEnabledFeatures(GuiContext context, Minecraft mc)
+    {
+        long tick = mc.level == null ? 0 : mc.level.getGameTime();
+        if (efLastRefresh < 0 || tick - efLastRefresh >= EF_REFRESH_TICKS)
+        {
+            efEntries = EnabledFeaturesCollector.collect();
+            efLastRefresh = tick;
+        }
+
+        PrinterRenderBridge.prepare(context);
+
+        List<String> lines = new ArrayList<>();
+        String currentMod = null;
+        for (EnabledFeaturesCollector.Entry entry : efEntries)
+        {
+            if (!entry.modName().equals(currentMod))
+            {
+                currentMod = entry.modName();
+                lines.add("== " + currentMod + " ==");
+            }
+
+            lines.add("  " + entry.name());
+        }
+
+        if (lines.isEmpty())
+        {
+            lines.add("无已开启的功能");
+        }
+
+        int width = 0;
+        for (String line : lines)
+        {
+            width = Math.max(width, mc.font.width(line));
+        }
+        width += EF_PADDING * 2;
+        int height = lines.size() * EF_LINE_HEIGHT + EF_PADDING * 2;
+
+        // 固定在右上角，留出 6 像素边距。
+        int x = Math.max(0, context.guiWidth() - width - 6);
+        int y = 6;
+
+        PrinterRenderBridge.fill(x, y, x + width, y + height, EF_BG);
+
+        int textY = y + EF_PADDING;
+        for (String line : lines)
+        {
+            int color = line.startsWith("==") ? 0xFFFFD27F : 0xFFFFFFFF;
+            PrinterRenderBridge.text(line, x + EF_PADDING, textY, color, 1.0f);
+            textY += EF_LINE_HEIGHT;
         }
     }
 

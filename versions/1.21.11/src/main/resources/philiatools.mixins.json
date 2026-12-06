@@ -1,0 +1,37 @@
+{
+  "required": true,
+  "package": "com.github.yuno779.philiatools.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.github.yuno779.philiatools.mixin.MiniHudMixinPlugin",
+  "mixins": [],
+  "client": [
+    "KeyboardInputMixin",
+    "QuickMinePlayerMixin",
+    "QuickMineGameModeMixin",
+    "MasaModListTitleMixin",
+    "LocalPlayerSwimMixin",
+    "PlayerSwimMixin",
+    "ClientCommonPacketListenerMixin",
+    "JoinMultiplayerScreenMixin",
+    "ClientPacketListenerMixin",
+    "MapRendererMixin",
+    "MiniHudDataStorageMixin",
+    "MiniHudDataManagerMixin",
+    "LitematicaToggleMixin",
+    "LpcHandRestockOldMixin",
+    "LpcHandRestockNewMixin",
+    "LpcContainerPacketMixin",
+    "LpcAutoShulkerScreenMixin",
+    "LpcOldFillingAssistantMixin",
+    "LpcOldAntiSpawnerMixin",
+    "LpcOldLiquidCleanerMixin",
+    "LpcOldFillingGuiGuardMixin",
+    "LpcOldLiquidGuiGuardMixin",
+    "LpcNewFillingAssistantMixin",
+    "LpcNewSpawnProoferMixin",
+    "LpcNewLiquidGuiGuardMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

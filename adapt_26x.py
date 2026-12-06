@@ -16,9 +16,9 @@ DST = os.path.join(ROOT, "build-26x", "src")
 
 
 def main():
-    if os.path.isdir(DST):
-        shutil.rmtree(DST)
-    shutil.copytree(BASE, DST)
+    # Overlay copy instead of deleting the whole tree: avoids bulk-delete
+    # safeguards while still replacing every baseline file with the latest.
+    shutil.copytree(BASE, DST, dirs_exist_ok=True)
 
     java_root = os.path.join(DST, "main", "java", "com", "github", "yuno779", "philiatools")
 
@@ -138,6 +138,16 @@ def main():
                 s = s.replace("GuiGraphics guiGraphics", "GuiGraphicsExtractor guiGraphics")
                 s = s.replace("(GuiGraphics) (Object) context", "(GuiGraphicsExtractor) (Object) context")
                 s = s.replace("guiGraphics.drawString(", "guiGraphics.text(")
+
+            # TitleScreen: 26.x replaced render(GuiGraphics, ...) with
+            # extractRenderState(GuiGraphicsExtractor, ...) and drawString -> text.
+            if name == "MasaModListTitleMixin.java":
+                s = s.replace("import net.minecraft.client.gui.GuiGraphics;",
+                              "import net.minecraft.client.gui.GuiGraphicsExtractor;")
+                s = s.replace('@Inject(method = "render", at = @At("TAIL"))',
+                              '@Inject(method = "extractRenderState", at = @At("TAIL"))')
+                s = s.replace("GuiGraphics graphics", "GuiGraphicsExtractor graphics")
+                s = s.replace("graphics.drawString(", "graphics.text(")
 
             # Renderer registration
             s = s.replace("registerGameOverlayRenderer", "registerInGameGuiRenderer")

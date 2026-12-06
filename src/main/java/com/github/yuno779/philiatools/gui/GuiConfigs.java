@@ -80,7 +80,10 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
                     Configs.Features.LPC_QUICK_SHULKER_DURABLE_GUARD,
                     Configs.Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD,
                     Configs.Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX,
-                    Configs.Features.MINIHUD_SEED));
+                    Configs.Features.MINIHUD_SEED,
+                    Configs.Features.QUICK_MINE_MODE,
+                    Configs.Features.QUICK_MINE_MULTIPLIER,
+                    Configs.Features.SHOW_ENABLED_FEATURES_FILTER));
         }
         else if (tab == ConfigGuiTab.FEATURES)
         {

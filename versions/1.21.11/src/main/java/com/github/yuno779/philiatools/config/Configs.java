@@ -1,0 +1,258 @@
+package com.github.yuno779.philiatools.config;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import com.google.common.collect.ImmutableList;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import com.github.yuno779.philiatools.Reference;
+import com.github.yuno779.philiatools.PhiliaTools;
+import fi.dy.masa.malilib.config.ConfigUtils;
+import fi.dy.masa.malilib.config.IConfigBase;
+import fi.dy.masa.malilib.config.IConfigHandler;
+import fi.dy.masa.malilib.config.options.ConfigBoolean;
+import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigDouble;
+import fi.dy.masa.malilib.config.options.ConfigInteger;
+import fi.dy.masa.malilib.config.options.ConfigOptionList;
+import fi.dy.masa.malilib.config.options.ConfigString;
+import fi.dy.masa.malilib.util.FileUtils;
+
+public class Configs implements IConfigHandler
+{
+    public static final Configs INSTANCE = new Configs();
+
+    public static final class Features
+    {
+        // Every feature is OFF by default. With this mod installed and no
+        // manual opt-in the game behaves exactly like vanilla.
+        public static final ConfigBooleanHotkeyed FLIGHT = toggle("flightEnabled", false);
+        public static final ConfigBooleanHotkeyed MINING_SPEED = toggle("miningSpeedEnabled", false);
+        public static final ConfigBooleanHotkeyed MINING_SPEED_ANY_GAME_MODE = toggle("miningSpeedAnyGameMode", false);
+        public static final ConfigBooleanHotkeyed PATH_PLACE = toggle("pathPlaceEnabled", false);
+        public static final ConfigBooleanHotkeyed PATH_PLACE_PREDICT = toggle("pathPlacePredict", false);
+        public static final ConfigBooleanHotkeyed MOVE_MODE = toggle("moveModeEnabled", false);
+        public static final ConfigBooleanHotkeyed WATER_INFO = toggle("waterInfoEnabled", false);
+        public static final ConfigBooleanHotkeyed TRIDENT_INFO = toggle("tridentInfoEnabled", false);
+        public static final ConfigBooleanHotkeyed SERVER_LIST_REFRESH = toggle("serverListRefreshEnabled", false);
+        public static final ConfigBooleanHotkeyed SKIN_DOWNLOAD = toggle("skinDownloadEnabled", false);
+        public static final ConfigBooleanHotkeyed BLOCK_MAP_ART = toggle("blockMapArtEnabled", false);
+        // Feature A: use the vanilla structure debug subscription + a user-supplied
+        // seed so MiniHUD can show structure boxes WITHOUT ServUX. When a real
+        // ServUX server is detected this bridge stays completely out of the way.
+        public static final ConfigBooleanHotkeyed MINIHUD_SEED_FIX = toggle("minihudSeedFixEnabled", false);
+
+        // Feature B: remember the user's Litematica entity-sync toggle so it
+        // stays on across servers. Fully independent of the MiniHUD feature.
+        public static final ConfigBooleanHotkeyed LITEMATICA_SYNC_FIX = toggle("litematicaSyncFixEnabled", false);
+
+        // Masa mod 列表展示：标题界面右上角列出已加载的 masa 系 Mod 与作者。
+        // 默认开启，与主功能「默认全关」的约定不同——这是纯展示、无副作用。
+        public static final ConfigBooleanHotkeyed MASA_MOD_LIST = toggle("masaModList", true);
+
+        // 显示已开启功能：一个 HUD 覆盖层，列出 masa 全家桶所有已开启的
+        // 布尔开关。筛选条件（全部 / 非默认）在「通用」页调整。
+        public static final ConfigBooleanHotkeyed SHOW_ENABLED_FEATURES = toggle("showEnabledFeatures", false);
+        public static final ConfigOptionList SHOW_ENABLED_FEATURES_FILTER = new ConfigOptionList(
+                "showEnabledFeaturesFilter", EnabledFeaturesFilter.ALL).apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // 快速挖掘：四种互斥算法，开关默认关闭。模式与倍率在「通用」页调整。
+        public static final ConfigBooleanHotkeyed QUICK_MINE = toggle("quickMineEnabled", false);
+        public static final ConfigOptionList QUICK_MINE_MODE = new ConfigOptionList(
+                "quickMineMode", QuickMineMode.NORMAL).apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigDouble QUICK_MINE_MULTIPLIER = new ConfigDouble(
+                "quickMineMultiplier", 1.4, 0.1, 10.0)
+                .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // LPCTools quick-shulker support. Soft dependency: the switch is red
+        // and inert unless both LPCTools and Quick Shulker are installed.
+        public static final ConfigBooleanHotkeyed LPC_TOOLS_QUICK_SHULKER =
+                new ConfigBooleanHotkeyedLpcQuickShulker("lpcToolsQuickShulkerSupport", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // LPCTools status HUD: only shows data when LPCTools is installed and
+        // the user explicitly enables it. Layout follows Litematica-Printer-Hana
+        // (AGPL-3.0), but no printer or LPCTools class is linked at compile time.
+        public static final ConfigBooleanHotkeyed LPC_TOOLS_GUI =
+                new ConfigBooleanHotkeyedLpcTools("lpcToolsGui", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // LPCTools GUI placement/size sliders. Kept at the top of the General
+        // page so the overlay can be moved and scaled without touching the
+        // printer's own settings.
+        public static final ConfigInteger LPC_GUI_X =
+                new ConfigInteger("lpcGuiX", 10, 0, 4096)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigInteger LPC_GUI_Y =
+                new ConfigInteger("lpcGuiY", 80, 0, 4096)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigInteger LPC_GUI_SCALE =
+                new ConfigInteger("lpcGuiScale", 100, 50, 200)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // General-page parameters for the LPCTools quick-shulker bridge.
+        public static final ConfigInteger LPC_QUICK_SHULKER_COOLDOWN =
+                new ConfigInteger("lpcQuickShulkerCooldown", 20, 0, 600)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigInteger LPC_QUICK_SHULKER_TIMEOUT =
+                new ConfigInteger("lpcQuickShulkerTimeout", 160, 20, 600)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigBoolean LPC_QUICK_SHULKER_AUTO_CLOSE =
+                new ConfigBoolean("lpcQuickShulkerAutoClose", true)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        // 耐久工具保护:目标手槽拿着耐久工具时先腾空再取料。默认关闭,
+        // 因为它不是「等待补料」卡住的根因,只作为可选保护。
+        public static final ConfigBoolean LPC_QUICK_SHULKER_DURABLE_GUARD =
+                new ConfigBoolean("lpcQuickShulkerDurableGuard", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        // 耐久保护阈值:物品剩余耐久 < 该值才视为需要保护的工具。
+        public static final ConfigInteger LPC_QUICK_SHULKER_DURABLE_THRESHOLD =
+                new ConfigInteger("lpcQuickShulkerDurableThreshold", 200, 0, 2000)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        // 禁止任何有耐久的物品被快捷盒取料换入盒子。与上面的阈值开关独立:
+        // 这个开关只看「是否有耐久」,不看剩余耐久值。默认关闭。
+        public static final ConfigBoolean LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX =
+                new ConfigBoolean("lpcQuickShulkerNoDurableInBox", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // 内部持久化状态：记录用户在投影里对「实体数据同步」的手动意图。
+        // 不显示在设置界面，但要随配置一起保存，以跨会话遵守"手动关闭一直保持关闭"。
+        public static final ConfigBoolean LITEMATICA_SYNC_INTENT =
+                new ConfigBoolean("litematicaEntitySyncIntent", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // 内部持久化状态：结构类型开关是否已完成一次性初始化。
+        // 首次启用功能时打开全部结构类型让框可见；之后永不触碰，
+        // 用户在 MiniHUD 里关掉的类型会一直保持关闭。
+        public static final ConfigBoolean MINIHUD_TYPES_INITIALIZED =
+                new ConfigBoolean("minihudTypesInitialized", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        public static final ConfigString MINIHUD_SEED = new ConfigString("minihudSeed", "")
+                .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
+                FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
+                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST);
+
+        public static final List<IConfigBase> OPTIONS = ImmutableList.of(
+                FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
+                MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST);
+
+        private Features()
+        {
+        }
+    }
+
+    public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.<IConfigBase>builder()
+            .addAll(Features.OPTIONS)
+            .add(Features.LPC_GUI_X)
+            .add(Features.LPC_GUI_Y)
+            .add(Features.LPC_GUI_SCALE)
+            .add(Features.LPC_QUICK_SHULKER_COOLDOWN)
+            .add(Features.LPC_QUICK_SHULKER_TIMEOUT)
+            .add(Features.LPC_QUICK_SHULKER_AUTO_CLOSE)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_GUARD)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD)
+            .add(Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX)
+            .add(Features.MINIHUD_SEED)
+            .add(Features.QUICK_MINE_MODE)
+            .add(Features.QUICK_MINE_MULTIPLIER)
+            .add(Features.SHOW_ENABLED_FEATURES_FILTER)
+            .addAll(Hotkeys.HOTKEY_LIST)
+            .build();
+
+    private static final List<IConfigBase> FEATURES_AND_GENERAL = ImmutableList.<IConfigBase>builder()
+            .addAll(Features.OPTIONS)
+            .add(Features.LPC_GUI_X)
+            .add(Features.LPC_GUI_Y)
+            .add(Features.LPC_GUI_SCALE)
+            .add(Features.LPC_QUICK_SHULKER_COOLDOWN)
+            .add(Features.LPC_QUICK_SHULKER_TIMEOUT)
+            .add(Features.LPC_QUICK_SHULKER_AUTO_CLOSE)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_GUARD)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD)
+            .add(Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX)
+            .add(Features.MINIHUD_SEED)
+            .add(Features.QUICK_MINE_MODE)
+            .add(Features.QUICK_MINE_MULTIPLIER)
+            .add(Features.SHOW_ENABLED_FEATURES_FILTER)
+            .add(Features.LITEMATICA_SYNC_INTENT)
+            .add(Features.MINIHUD_TYPES_INITIALIZED)
+            .build();
+
+    /**
+     * Feature toggles are ConfigBooleanHotkeyed so MaLiLib renders the familiar
+     * "toggle | hotkey editor | reset" row layout used by Tweakeroo and friends.
+     * Hotkeys are empty by default - they only work once the user binds one.
+     */
+    private static ConfigBooleanHotkeyed toggle(String name, boolean defaultValue)
+    {
+        return new ConfigBooleanHotkeyed(name, defaultValue, "").apply(Reference.CONFIG_PREFIX_GENERIC);
+    }
+
+    @Override
+    public void load()
+    {
+        Path configFile = FileUtils.getConfigDirectoryAsPath().resolve(Reference.CONFIG_FILE);
+
+        if (!Files.exists(configFile) || !Files.isRegularFile(configFile))
+        {
+            return;
+        }
+
+        try (Reader reader = Files.newBufferedReader(configFile))
+        {
+            JsonElement element = JsonParser.parseReader(reader);
+
+            if (element != null && element.isJsonObject())
+            {
+                JsonObject root = element.getAsJsonObject();
+                // 兼容旧版本写出的 "Features" 分组，新文件按 Masa 系规范使用 "Generic"。
+                String genericKey = root.has("Generic") ? "Generic" : "Features";
+                ConfigUtils.readConfigBase(root, genericKey, FEATURES_AND_GENERAL);
+                ConfigUtils.readConfigBase(root, "Hotkeys", Hotkeys.HOTKEY_LIST);
+            }
+        }
+        catch (Exception e)
+        {
+            PhiliaTools.LOGGER.error("Failed to load configs from '{}'", configFile, e);
+        }
+    }
+
+    @Override
+    public void save()
+    {
+        Path dir = FileUtils.getConfigDirectoryAsPath();
+
+        try
+        {
+            Files.createDirectories(dir);
+            JsonObject root = new JsonObject();
+            ConfigUtils.writeConfigBase(root, "Generic", FEATURES_AND_GENERAL);
+            ConfigUtils.writeConfigBase(root, "Hotkeys", Hotkeys.HOTKEY_LIST);
+
+            Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            try (Writer writer = Files.newBufferedWriter(dir.resolve(Reference.CONFIG_FILE)))
+            {
+                gson.toJson(root, writer);
+            }
+        }
+        catch (Exception e)
+        {
+            PhiliaTools.LOGGER.error("Failed to save configs to '{}'", dir, e);
+        }
+    }
+}

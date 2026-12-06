@@ -13,6 +13,22 @@ BASE = os.path.join(ROOT, "src")
 
 def adapt(target_dir, version):
     src_dst = os.path.join(target_dir, "src")
+
+    # These helpers carry deep per-version API differences that generic regex
+    # swaps cannot cover. Snapshot them from the version's CURRENT adapted src
+    # before the overlay copy, then restore them at the end. No external backup
+    # directory is needed - the source tree itself is the source of truth.
+    REGISTRY_HELPERS = ("LocalStructureGenerator.java", "CombinedRegistryAccess.java",
+                        "VanillaRegistryRebuilder.java", "DummyPackResources.java",
+                        "ClasspathDataResourceManager.java")
+    saved_helpers = {}
+    for name in REGISTRY_HELPERS:
+        p = os.path.join(src_dst, "main", "java", "com", "github", "yuno779",
+                         "philiatools", "util", name)
+        if os.path.isfile(p):
+            with open(p, "r", encoding="utf-8") as f:
+                saved_helpers[name] = f.read()
+
     # Overlay copy instead of deleting the whole tree: keeps stale files out of
     # the way while avoiding bulk-delete safeguards in sandboxed environments.
     shutil.copytree(BASE, src_dst, dirs_exist_ok=True)
@@ -329,18 +345,12 @@ public final class MapArtBlocker
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(s)
 
-    # Registry/worldgen helpers carry deep per-version API differences that the
-    # generic regex swaps above cannot cover. Restore the already-adapted copies
-    # from the pre-sync backup AFTER all text replacements, so they stay intact.
-    bak = os.path.join(target_dir, "src.bak-20261206", "main", "java")
-    if os.path.isdir(bak):
-        for name in ("LocalStructureGenerator.java", "CombinedRegistryAccess.java",
-                     "VanillaRegistryRebuilder.java", "DummyPackResources.java",
-                     "ClasspathDataResourceManager.java"):
-            b = os.path.join(bak, "com", "github", "yuno779", "philiatools", "util", name)
-            d = os.path.join(java_root, "com", "github", "yuno779", "philiatools", "util", name)
-            if os.path.isfile(b):
-                shutil.copy2(b, d)
+    # Restore the version-adapted helpers AFTER all text replacements so the
+    # generic swaps (Identifier, registry calls, ...) never touch them.
+    for name, content in saved_helpers.items():
+        d = os.path.join(java_root, "com", "github", "yuno779", "philiatools", "util", name)
+        with open(d, "w", encoding="utf-8") as f:
+            f.write(content)
     print(f"Adapted {version} -> {src_dst}")
 
 if __name__ == "__main__":

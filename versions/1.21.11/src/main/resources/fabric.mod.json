@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "philiatools",
+  "name": "PhiliaTools",
+  "version": "${mod_version}",
+  "icon": "assets/philiatools/icon.png",
+  "description": "Masa-style client tweaks: hotkey flight, mining speed HUD, path placing, swim/elytra keys, water and trident overlays.",
+  "authors": [
+    "Philia_093"
+  ],
+  "contact": {
+    "homepage": "https://github.com/yuno779/PhiliaTools",
+    "sources": "https://github.com/yuno779/PhiliaTools",
+    "issues": "https://github.com/yuno779/PhiliaTools/issues"
+  },
+  "license": "AGPL-3.0",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "com.github.yuno779.philiatools.PhiliaTools"
+    ]
+  },
+  "mixins": [
+    "philiatools.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "${minecraft_dependency}",
+    "malilib": ">=0.27.20"
+  }
+}
