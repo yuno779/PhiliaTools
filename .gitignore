@@ -7,3 +7,5 @@ runs/
 libs/
 *.log
 logs/
+*.hprof
+src.bak-*/

@@ -3,8 +3,12 @@ package com.github.yuno779.philiatools.mixin;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Skips the MiniHUD toggle mixins when MiniHUD is not installed, so PhiliaTools
@@ -12,10 +16,18 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
  */
 public final class MiniHudMixinPlugin implements IMixinConfigPlugin
 {
+    private static final Logger LOGGER = LogManager.getLogger("PhiliaTools");
+    private static final String QUICK_SHULKER_MOD = "quickshulker";
     private static final String MINIHUD_DATA_STORAGE = "fi.dy.masa.minihud.util.DataStorage";
     private static final String LITEMATICA_DATA_MANAGER = "fi.dy.masa.litematica.data.EntityDataManager";
+    private static final String QUICK_SHULKER_CLIENT = "net.kyrptonaught.quickshulker.client.ClientUtil";
+    private static final String LPCTOOLS_OLD_RUNNER = "lpctools.tools.fillingAssistant.PlaceBlockTick";
+    private static final String LPCTOOLS_NEW_RUNNER = "lpctools.tools.fillingAssistant.FillingAssistantRunner";
     private static boolean miniHudPresent;
     private static boolean litematicaPresent;
+    private static boolean quickShulkerPresent;
+    private static boolean lpcToolsOldPresent;
+    private static boolean lpcToolsNewPresent;
 
     /**
      * Check presence by looking up the .class RESOURCE only.
@@ -44,6 +56,13 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     {
         miniHudPresent = isPresent(MINIHUD_DATA_STORAGE);
         litematicaPresent = isPresent(LITEMATICA_DATA_MANAGER);
+        quickShulkerPresent = FabricLoader.getInstance().isModLoaded(QUICK_SHULKER_MOD)
+                || isPresent(QUICK_SHULKER_CLIENT);
+        lpcToolsOldPresent = isPresent(LPCTOOLS_OLD_RUNNER);
+        lpcToolsNewPresent = isPresent(LPCTOOLS_NEW_RUNNER);
+
+        LOGGER.info("[LPC Quick Shulker] mixin availability: quickShulker={}, lpcOld={}, lpcNew={}",
+                quickShulkerPresent, lpcToolsOldPresent, lpcToolsNewPresent);
     }
 
     @Override
@@ -63,6 +82,45 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
         if (mixinClassName.endsWith("LitematicaToggleMixin"))
         {
             return litematicaPresent;
+        }
+        if (mixinClassName.endsWith("LpcHandRestockOldMixin")
+                || mixinClassName.endsWith("LpcOldFillingAssistantMixin")
+                || mixinClassName.endsWith("LpcOldAntiSpawnerMixin")
+                || mixinClassName.endsWith("LpcOldLiquidCleanerMixin")
+                || mixinClassName.endsWith("LpcOldFillingGuiGuardMixin")
+                || mixinClassName.endsWith("LpcOldLiquidGuiGuardMixin"))
+        {
+            boolean apply = quickShulkerPresent && lpcToolsOldPresent;
+            if (!apply)
+            {
+                LOGGER.warn("[LPC Quick Shulker] skipping old-API mixin {}: quickShulker={}, lpcOld={}",
+                        mixinClassName, quickShulkerPresent, lpcToolsOldPresent);
+            }
+            return apply;
+        }
+        if (mixinClassName.endsWith("LpcHandRestockNewMixin")
+                || mixinClassName.endsWith("LpcNewFillingAssistantMixin")
+                || mixinClassName.endsWith("LpcNewSpawnProoferMixin")
+                || mixinClassName.endsWith("LpcNewLiquidGuiGuardMixin"))
+        {
+            boolean apply = quickShulkerPresent && lpcToolsNewPresent;
+            if (!apply)
+            {
+                LOGGER.warn("[LPC Quick Shulker] skipping new-API mixin {}: quickShulker={}, lpcNew={}",
+                        mixinClassName, quickShulkerPresent, lpcToolsNewPresent);
+            }
+            return apply;
+        }
+        if (mixinClassName.endsWith("LpcContainerPacketMixin")
+                || mixinClassName.endsWith("LpcAutoShulkerScreenMixin"))
+        {
+            boolean apply = quickShulkerPresent && (lpcToolsOldPresent || lpcToolsNewPresent);
+            if (!apply)
+            {
+                LOGGER.warn("[LPC Quick Shulker] skipping support mixin {}: quickShulker={}, lpcOld={}, lpcNew={}",
+                        mixinClassName, quickShulkerPresent, lpcToolsOldPresent, lpcToolsNewPresent);
+            }
+            return apply;
         }
         return true;
     }

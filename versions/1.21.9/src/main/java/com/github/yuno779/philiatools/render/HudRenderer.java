@@ -2,7 +2,12 @@ package com.github.yuno779.philiatools.render;
 
 import java.util.Locale;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.github.yuno779.philiatools.config.Configs;
+import com.github.yuno779.philiatools.util.LpcHudBridge;
+import com.github.yuno779.philiatools.util.PrinterRenderBridge;
 import fi.dy.masa.malilib.interfaces.IRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
@@ -21,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -43,7 +49,9 @@ public class HudRenderer implements IRenderer
         int centerX = context.guiWidth() / 2;
         int centerY = context.guiHeight() / 2;
 
-        if (Configs.Features.MINING_SPEED.getBooleanValue())
+        if (Configs.Features.MINING_SPEED.getBooleanValue()
+                && (Configs.Features.MINING_SPEED_ANY_GAME_MODE.getBooleanValue()
+                    || player.gameMode() == GameType.SURVIVAL))
         {
             drawMiningSpeed(context, mc, player, level, centerX, centerY - 44);
         }
@@ -57,6 +65,91 @@ public class HudRenderer implements IRenderer
         {
             drawTridentInfo(context, mc, player, level, centerX, centerY + 24);
         }
+
+        if (Configs.Features.LPC_TOOLS_GUI.getBooleanValue())
+        {
+            drawLpcToolsGui(context, mc, LpcHudBridge.getSnapshot());
+        }
+    }
+
+    // 打印机 HUD 的配色与排版常量(见 Render2D):背景 alpha 110、行高 12、内边距 6。
+    private static final int LPC_HUD_PADDING = 6;
+    private static final int LPC_HUD_LINE_HEIGHT = 12;
+    private static final int LPC_HUD_BG = 0x6E000000;
+
+    /**
+     * LPCTools 状态面板:使用照搬自打印机 Render2DUtils 的渲染原语绘制,
+     * 位置和大小由「通用」页的滑块控制。渲染代码已内置,
+     * 不依赖投影打印机是否安装。
+     */
+    private static void drawLpcToolsGui(GuiGraphics context, Minecraft mc, LpcHudBridge.Snapshot state)
+    {
+        // 只在至少一个 LPC 工具开启时显示；没有开启任何 LPC 工具时整块面板隐藏。
+        // 渲染实现已内置,不再依赖投影打印机是否安装。
+        if (!state.available || !state.active)
+        {
+            return;
+        }
+        PrinterRenderBridge.prepare(context);
+
+        float scale = (float) clamp(
+                Configs.Features.LPC_GUI_SCALE.getIntegerValue() / 100.0, 0.5, 2.0);
+        int x = Configs.Features.LPC_GUI_X.getIntegerValue();
+        int y = Configs.Features.LPC_GUI_Y.getIntegerValue();
+
+        String label = "LPCTOOLS";
+        String line1 = String.format(Locale.ROOT, "工作：%s | 功能：%s",
+                state.workText(), state.shortFunction);
+        String line2 = String.format(Locale.ROOT, "调度：%s", state.schedulerText());
+        String line3 = String.format(Locale.ROOT,
+                "[%s] 放置 %.1f/s | 设置 %.0f/t 间隔0 | 扫描 %s | 状态 %s",
+                state.shortFunction,
+                0.0,
+                state.speedPerTick,
+                state.waitingForBox ? "运行" : "休眠",
+                state.statusText());
+
+        // 与打印机一致:每行一个颜色,背景铺满整块面板。
+        List<String> lines = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        lines.add(label);
+        colors.add(0xFFFFD27F);
+        lines.add(line1);
+        colors.add(0xFFFFFFFF);
+        lines.add(line2);
+        colors.add(state.active ? 0xFFB4FFB4 : 0xFFFFCC66);
+        lines.add(line3);
+        colors.add(state.isWarning() ? 0xFFFF7070 : 0xFF78DCFF);
+
+        int padding = Math.max(1, Math.round(LPC_HUD_PADDING * scale));
+        int lineStep = Math.max(1, Math.round(LPC_HUD_LINE_HEIGHT * scale));
+        int maxWidth = 0;
+        for (String line : lines)
+        {
+            maxWidth = Math.max(maxWidth, mc.font.width(line));
+        }
+        int baseWidth = maxWidth + LPC_HUD_PADDING * 2;
+        int baseHeight = lines.size() * LPC_HUD_LINE_HEIGHT + LPC_HUD_PADDING * 2;
+        int drawWidth = Math.max(1, Math.round(baseWidth * scale));
+        int drawHeight = Math.max(1, Math.round(baseHeight * scale));
+
+        int drawX = Math.max(0, Math.min(x, context.guiWidth() - drawWidth));
+        int drawY = Math.max(0, Math.min(y, context.guiHeight() - drawHeight));
+
+        PrinterRenderBridge.fill(drawX, drawY, drawX + drawWidth, drawY + drawHeight, LPC_HUD_BG);
+
+        int textX = drawX + padding;
+        int lineY = drawY + padding;
+        for (int i = 0; i < lines.size(); i++)
+        {
+            PrinterRenderBridge.text(lines.get(i), textX, lineY, colors.get(i), scale);
+            lineY += lineStep;
+        }
+    }
+
+    private static double clamp(double value, double min, double max)
+    {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static void drawMiningSpeed(GuiGraphics context, Minecraft mc, LocalPlayer player,
@@ -86,16 +179,32 @@ public class HudRenderer implements IRenderer
         }
 
         float progress = state.getDestroyProgress(player, level, pos);
-        float currentBlocksPerSecond = progress * 20.0F;
         float percent = relativeMiningPercent(player);
+        float rawCurrent = progress * 20.0F;
+        float rawPrevious = percent > 0 ? rawCurrent / (percent / 100.0F) : rawCurrent;
+
+        // Survival can never break more than one block per game tick without an
+        // auto-clicker. Cap the displayed rate instead of showing the raw
+        // "instant break" number (which can be dozens of blocks per second).
+        boolean capForSurvival = player.gameMode() == GameType.SURVIVAL;
+        float maxRate = capForSurvival ? 20.0F : Float.MAX_VALUE;
+        float currentBlocksPerSecond = Math.min(rawCurrent, maxRate);
+        float previousBlocksPerSecond = Math.min(rawPrevious, maxRate);
 
         String line1 = String.format(Locale.ROOT, "挖掘速度 %.0f%%", percent);
         String line2 = percent > 0
-                ? String.format(Locale.ROOT, "当前 %.2f / 之前 %.2f 格/秒",
-                        currentBlocksPerSecond, currentBlocksPerSecond / (percent / 100.0F))
-                : String.format(Locale.ROOT, "当前 %.2f 格/秒", currentBlocksPerSecond);
+                ? String.format(Locale.ROOT, "当前 %s / 之前 %s",
+                        formatRate(currentBlocksPerSecond), formatRate(previousBlocksPerSecond))
+                : String.format(Locale.ROOT, "当前 %s", formatRate(currentBlocksPerSecond));
 
         drawBox(context, mc, centerX, y, line1, line2);
+    }
+
+    private static String formatRate(float blocksPerSecond)
+    {
+        return Math.abs(blocksPerSecond - 20.0F) < 0.005F
+                ? "20/s"
+                : String.format(Locale.ROOT, "%.2f/s", blocksPerSecond);
     }
 
     /**

@@ -4,6 +4,8 @@ import com.github.yuno779.philiatools.config.Configs;
 import com.github.yuno779.philiatools.feature.MovementFeature;
 import com.github.yuno779.philiatools.feature.PathPlacerFeature;
 import com.github.yuno779.philiatools.util.LitematicaBridge;
+import com.github.yuno779.philiatools.util.LpcHudBridge;
+import com.github.yuno779.philiatools.util.LpcQuickShulkerBridge;
 import com.github.yuno779.philiatools.util.LocalStructureGenerator;
 import com.github.yuno779.philiatools.util.MiniHudBridge;
 import fi.dy.masa.malilib.interfaces.IClientTickHandler;
@@ -52,6 +54,8 @@ public final class ClientTicks implements IClientTickHandler
         }
         this.lastLevelActive = true;
 
+        LpcQuickShulkerBridge.tick();
+        LpcHudBridge.tick();
         MovementFeature.tick();
         PathPlacerFeature.tick();
 

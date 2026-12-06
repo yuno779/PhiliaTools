@@ -6,13 +6,27 @@
   "mixins": [],
   "client": [
     "KeyboardInputMixin",
+    "LocalPlayerSwimMixin",
+    "PlayerSwimMixin",
     "ClientCommonPacketListenerMixin",
     "JoinMultiplayerScreenMixin",
     "ClientPacketListenerMixin",
     "MapRendererMixin",
     "MiniHudDataStorageMixin",
     "MiniHudDataManagerMixin",
-    "LitematicaToggleMixin"
+    "LitematicaToggleMixin",
+    "LpcHandRestockOldMixin",
+    "LpcHandRestockNewMixin",
+    "LpcContainerPacketMixin",
+    "LpcAutoShulkerScreenMixin",
+    "LpcOldFillingAssistantMixin",
+    "LpcOldAntiSpawnerMixin",
+    "LpcOldLiquidCleanerMixin",
+    "LpcOldFillingGuiGuardMixin",
+    "LpcOldLiquidGuiGuardMixin",
+    "LpcNewFillingAssistantMixin",
+    "LpcNewSpawnProoferMixin",
+    "LpcNewLiquidGuiGuardMixin"
   ],
   "injectors": {
     "defaultRequire": 1
