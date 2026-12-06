@@ -34,6 +34,7 @@ public abstract class MiniHudDataStorageMixin
             at = @At(
                     value = "INVOKE",
                     target = "Lfi/dy/masa/minihud/config/RendererToggle;setBooleanValue(Z)V"),
+            require = 0,
             remap = false)
     private void philiaTools$keepStructureToggleOnPacketFailure(RendererToggle toggle, boolean value)
     {
@@ -49,6 +50,7 @@ public abstract class MiniHudDataStorageMixin
             at = @At(
                     value = "INVOKE",
                     target = "Lfi/dy/masa/minihud/config/RendererToggle;setBooleanValue(Z)V"),
+            require = 0,
             remap = false)
     private void philiaTools$keepStructureToggleOnProtocolMismatch(RendererToggle toggle, boolean value)
     {

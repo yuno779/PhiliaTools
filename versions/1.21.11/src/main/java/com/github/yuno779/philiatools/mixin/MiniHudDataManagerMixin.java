@@ -21,6 +21,7 @@ public abstract class MiniHudDataManagerMixin
             at = @At(
                     value = "INVOKE",
                     target = "Lfi/dy/masa/malilib/config/options/ConfigBooleanHotkeyed;setBooleanValue(Z)V"),
+            require = 0,
             remap = false)
     private void philiaTools$keepDataSyncOnPacketFailure(ConfigBooleanHotkeyed toggle, boolean value)
     {
@@ -35,6 +36,7 @@ public abstract class MiniHudDataManagerMixin
             at = @At(
                     value = "INVOKE",
                     target = "Lfi/dy/masa/malilib/config/options/ConfigBooleanHotkeyed;setBooleanValue(Z)V"),
+            require = 0,
             remap = false)
     private void philiaTools$keepDataSyncOnProtocolMismatch(ConfigBooleanHotkeyed toggle, boolean value)
     {

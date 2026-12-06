@@ -26,6 +26,7 @@ public abstract class LitematicaToggleMixin
             at = @At(
                     value = "INVOKE",
                     target = "Lfi/dy/masa/malilib/config/options/ConfigBooleanHotkeyed;setBooleanValue(Z)V"),
+            require = 0,
             remap = false)
     private void philiaTools$keepEntitySyncToggle(ConfigBooleanHotkeyed toggle, boolean value)
     {
