@@ -34,6 +34,10 @@ repositories {
     }
     strictMaven("https://maven.fabricmc.net")
     strictMaven("https://api.modrinth.com/maven", "maven.modrinth")
+    // LPCTools is a soft dependency; only the 26.2 (old-API) jar is used at
+    // compile time for the @Redirect/@Inject handler signatures. Runtime
+    // presence is detected by MiniHudMixinPlugin, so 26.1/26.3 work too.
+    flatDir { dirs(rootProject.file("libs")) }
 }
 
 // https://github.com/FabricMC/fabric-loader/issues/783
@@ -47,6 +51,12 @@ dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
     implementation("maven.modrinth:malilib:$malilib")
+    // 仅编译期使用：MiniHUD 的 mixin handler 需要精确类型签名，
+    // 运行时由 mixin 插件检测，未安装 MiniHUD 时不会加载这些类。
+    compileOnly("maven.modrinth:minihud:$minihud")
+    // LPCTools quick-shulker mixins: compile-only bridge types (old API).
+    // New-API mixins use string targets and need no compile-time class.
+    compileOnly(fileTree(rootProject.file("libs")) { include("lpctools-0.5.4+mc26.2.jar") })
     // 仅用于 runClient 中打开 masa 系配置界面做视觉验证，并非本模组的运行前置
     implementation("maven.modrinth:litematica:$litematica")
 }

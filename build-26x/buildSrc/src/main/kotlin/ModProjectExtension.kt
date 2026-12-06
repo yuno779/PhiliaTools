@@ -37,6 +37,7 @@ val Project.mcVersion get() = propStrOrNull("minecraft_version")
 val Project.mcVersionInt get() = propStrOrNull("mcVersion")?.toIntOrNull() ?: -1
 val Project.fabricLoaderVersion get() = propStrOrNull("loader_version")
 val Project.malilib get() = propStrOrNull("malilib")
+val Project.minihud get() = propStrOrNull("minihud")
 val Project.litematica get() = propStrOrNull("litematica")
 
 val Project.javaVersion

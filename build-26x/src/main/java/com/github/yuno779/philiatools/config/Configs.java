@@ -20,6 +20,7 @@ import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.IConfigHandler;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigInteger;
 import fi.dy.masa.malilib.config.options.ConfigString;
 import fi.dy.masa.malilib.util.FileUtils;
 
@@ -33,6 +34,7 @@ public class Configs implements IConfigHandler
         // manual opt-in the game behaves exactly like vanilla.
         public static final ConfigBooleanHotkeyed FLIGHT = toggle("flightEnabled", false);
         public static final ConfigBooleanHotkeyed MINING_SPEED = toggle("miningSpeedEnabled", false);
+        public static final ConfigBooleanHotkeyed MINING_SPEED_ANY_GAME_MODE = toggle("miningSpeedAnyGameMode", false);
         public static final ConfigBooleanHotkeyed PATH_PLACE = toggle("pathPlaceEnabled", false);
         public static final ConfigBooleanHotkeyed PATH_PLACE_PREDICT = toggle("pathPlacePredict", false);
         public static final ConfigBooleanHotkeyed MOVE_MODE = toggle("moveModeEnabled", false);
@@ -44,10 +46,62 @@ public class Configs implements IConfigHandler
         // Feature A: use the vanilla structure debug subscription + a user-supplied
         // seed so MiniHUD can show structure boxes WITHOUT ServUX. When a real
         // ServUX server is detected this bridge stays completely out of the way.
+        public static final ConfigBooleanHotkeyed MINIHUD_SEED_FIX = toggle("minihudSeedFixEnabled", false);
 
         // Feature B: remember the user's Litematica entity-sync toggle so it
         // stays on across servers. Fully independent of the MiniHUD feature.
         public static final ConfigBooleanHotkeyed LITEMATICA_SYNC_FIX = toggle("litematicaSyncFixEnabled", false);
+
+        // LPCTools quick-shulker support. Soft dependency: the switch is red
+        // and inert unless both LPCTools and Quick Shulker are installed.
+        public static final ConfigBooleanHotkeyed LPC_TOOLS_QUICK_SHULKER =
+                new ConfigBooleanHotkeyedLpcQuickShulker("lpcToolsQuickShulkerSupport", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // LPCTools status HUD: only shows data when LPCTools is installed and
+        // the user explicitly enables it. Layout follows Litematica-Printer-Hana
+        // (AGPL-3.0), but no printer or LPCTools class is linked at compile time.
+        public static final ConfigBooleanHotkeyed LPC_TOOLS_GUI =
+                new ConfigBooleanHotkeyedLpcTools("lpcToolsGui", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // LPCTools GUI placement/size sliders. Kept at the top of the General
+        // page so the overlay can be moved and scaled without touching the
+        // printer's own settings.
+        public static final ConfigInteger LPC_GUI_X =
+                new ConfigInteger("lpcGuiX", 10, 0, 4096)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigInteger LPC_GUI_Y =
+                new ConfigInteger("lpcGuiY", 80, 0, 4096)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigInteger LPC_GUI_SCALE =
+                new ConfigInteger("lpcGuiScale", 100, 50, 200)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // General-page parameters for the LPCTools quick-shulker bridge.
+        public static final ConfigInteger LPC_QUICK_SHULKER_COOLDOWN =
+                new ConfigInteger("lpcQuickShulkerCooldown", 20, 0, 600)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigInteger LPC_QUICK_SHULKER_TIMEOUT =
+                new ConfigInteger("lpcQuickShulkerTimeout", 160, 20, 600)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigBoolean LPC_QUICK_SHULKER_AUTO_CLOSE =
+                new ConfigBoolean("lpcQuickShulkerAutoClose", true)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        // 耐久工具保护:目标手槽拿着耐久工具时先腾空再取料。默认关闭,
+        // 因为它不是「等待补料」卡住的根因,只作为可选保护。
+        public static final ConfigBoolean LPC_QUICK_SHULKER_DURABLE_GUARD =
+                new ConfigBoolean("lpcQuickShulkerDurableGuard", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        // 耐久保护阈值:物品剩余耐久 < 该值才视为需要保护的工具。
+        public static final ConfigInteger LPC_QUICK_SHULKER_DURABLE_THRESHOLD =
+                new ConfigInteger("lpcQuickShulkerDurableThreshold", 200, 0, 2000)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        // 禁止任何有耐久的物品被快捷盒取料换入盒子。与上面的阈值开关独立:
+        // 这个开关只看「是否有耐久」,不看剩余耐久值。默认关闭。
+        public static final ConfigBoolean LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX =
+                new ConfigBoolean("lpcQuickShulkerNoDurableInBox", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
 
         // 内部持久化状态：记录用户在投影里对「实体数据同步」的手动意图。
         // 不显示在设置界面，但要随配置一起保存，以跨会话遵守"手动关闭一直保持关闭"。
@@ -55,15 +109,27 @@ public class Configs implements IConfigHandler
                 new ConfigBoolean("litematicaEntitySyncIntent", false)
                         .apply(Reference.CONFIG_PREFIX_GENERIC);
 
+        // 内部持久化状态：结构类型开关是否已完成一次性初始化。
+        // 首次启用功能时打开全部结构类型让框可见；之后永不触碰，
+        // 用户在 MiniHUD 里关掉的类型会一直保持关闭。
+        public static final ConfigBoolean MINIHUD_TYPES_INITIALIZED =
+                new ConfigBoolean("minihudTypesInitialized", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        public static final ConfigString MINIHUD_SEED = new ConfigString("minihudSeed", "")
+                .apply(Reference.CONFIG_PREFIX_GENERIC);
+
         public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
-                FLIGHT, MINING_SPEED, PATH_PLACE, PATH_PLACE_PREDICT,
+                FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
-                SKIN_DOWNLOAD, BLOCK_MAP_ART, LITEMATICA_SYNC_FIX);
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
-                FLIGHT, MINING_SPEED, PATH_PLACE, PATH_PLACE_PREDICT,
+                FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
-                SKIN_DOWNLOAD, BLOCK_MAP_ART, LITEMATICA_SYNC_FIX);
+                SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI);
 
         private Features()
         {
@@ -72,12 +138,33 @@ public class Configs implements IConfigHandler
 
     public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.<IConfigBase>builder()
             .addAll(Features.OPTIONS)
+            .add(Features.LPC_GUI_X)
+            .add(Features.LPC_GUI_Y)
+            .add(Features.LPC_GUI_SCALE)
+            .add(Features.LPC_QUICK_SHULKER_COOLDOWN)
+            .add(Features.LPC_QUICK_SHULKER_TIMEOUT)
+            .add(Features.LPC_QUICK_SHULKER_AUTO_CLOSE)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_GUARD)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD)
+            .add(Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX)
+            .add(Features.MINIHUD_SEED)
             .addAll(Hotkeys.HOTKEY_LIST)
             .build();
 
     private static final List<IConfigBase> FEATURES_AND_GENERAL = ImmutableList.<IConfigBase>builder()
             .addAll(Features.OPTIONS)
+            .add(Features.LPC_GUI_X)
+            .add(Features.LPC_GUI_Y)
+            .add(Features.LPC_GUI_SCALE)
+            .add(Features.LPC_QUICK_SHULKER_COOLDOWN)
+            .add(Features.LPC_QUICK_SHULKER_TIMEOUT)
+            .add(Features.LPC_QUICK_SHULKER_AUTO_CLOSE)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_GUARD)
+            .add(Features.LPC_QUICK_SHULKER_DURABLE_THRESHOLD)
+            .add(Features.LPC_QUICK_SHULKER_NO_DURABLE_IN_BOX)
+            .add(Features.MINIHUD_SEED)
             .add(Features.LITEMATICA_SYNC_INTENT)
+            .add(Features.MINIHUD_TYPES_INITIALIZED)
             .build();
 
     /**
