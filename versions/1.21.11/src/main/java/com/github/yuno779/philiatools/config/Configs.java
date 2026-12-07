@@ -64,6 +64,15 @@ public class Configs implements IConfigHandler
         public static final ConfigOptionList SHOW_ENABLED_FEATURES_FILTER = new ConfigOptionList(
                 "showEnabledFeaturesFilter", EnabledFeaturesFilter.ALL).apply(Reference.CONFIG_PREFIX_GENERIC);
 
+        // 更好的船：抬高船的 maxUpStep，让船能跨过 1 格高方块并从水里开上岸。
+        public static final ConfigBooleanHotkeyed BETTER_BOAT = toggle("betterBoatEnabled", false);
+        // 更好的游泳：水中静止漂浮，不被水流冲走、不自动下沉，但仍会被气泡柱推动。
+        public static final ConfigBooleanHotkeyed BETTER_SWIM = toggle("betterSwimEnabled", false);
+        // 防被推动：客户端忽略与其他实体的挤动和攻击击退。
+        public static final ConfigBooleanHotkeyed NO_PUSH = toggle("noPushEnabled", false);
+        // 更好的飞行：手持烟花右键一键鞘翅起飞，背包有鞘翅时自动换装。
+        public static final ConfigBooleanHotkeyed BETTER_FLIGHT = toggle("betterFlightEnabled", false);
+
         // 快速挖掘：四种互斥算法，开关默认关闭。模式与倍率在「通用」页调整。
         public static final ConfigBooleanHotkeyed QUICK_MINE = toggle("quickMineEnabled", false);
         public static final ConfigOptionList QUICK_MINE_MODE = new ConfigOptionList(
@@ -143,13 +152,15 @@ public class Configs implements IConfigHandler
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
-                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST);
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST,
+                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
-                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST);
+                LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST,
+                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT);
 
         private Features()
         {
