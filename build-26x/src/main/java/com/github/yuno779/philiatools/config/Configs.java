@@ -72,6 +72,8 @@ public class Configs implements IConfigHandler
         public static final ConfigBooleanHotkeyed NO_PUSH = toggle("noPushEnabled", false);
         // 更好的飞行：手持烟花右键一键鞘翅起飞，背包有鞘翅时自动换装。
         public static final ConfigBooleanHotkeyed BETTER_FLIGHT = toggle("betterFlightEnabled", false);
+        // 高亮掉落物：给周围的掉落物描边高亮（原版光灵箭那种），仅客户端可见。
+        public static final ConfigBooleanHotkeyed HIGHLIGHT_DROPS = toggle("highlightDropsEnabled", false);
 
         // 快速挖掘：四种互斥算法，开关默认关闭。模式与倍率在「通用」页调整。
         public static final ConfigBooleanHotkeyed QUICK_MINE = toggle("quickMineEnabled", false);
@@ -153,14 +155,14 @@ public class Configs implements IConfigHandler
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
                 LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST,
-                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT);
+                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT, HIGHLIGHT_DROPS);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
                 LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST,
-                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT);
+                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT, HIGHLIGHT_DROPS);
 
         private Features()
         {

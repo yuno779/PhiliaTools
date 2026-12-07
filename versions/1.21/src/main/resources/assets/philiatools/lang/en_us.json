@@ -64,6 +64,8 @@
   "philiatools.config.generic.comment.noPushEnabled": "The local player is not shoved by other players or entities and is not knocked back by attacks.",
   "philiatools.config.generic.name.betterFlightEnabled": "Better flight",
   "philiatools.config.generic.comment.betterFlightEnabled": "Lets you take off better.",
+  "philiatools.config.generic.name.highlightDropsEnabled": "Highlight drops",
+  "philiatools.config.generic.comment.highlightDropsEnabled": "Highlights dropped items around you. If there are many dropped items, this may cause client-side lag.",
   "philiatools.config.generic.name.quickMineEnabled": "Fast mining",
   "philiatools.config.generic.comment.quickMineEnabled": "When on, speeds up manual mining with the algorithm selected on the General page. Off by default, client-side only.\nNormal/Haste/Damage follow Meteor Client (GPL-3.0); Printer follows Litematica Printer (AGPL-3.0).",
   "philiatools.config.generic.name.quickMineMode": "Fast mining: mode",

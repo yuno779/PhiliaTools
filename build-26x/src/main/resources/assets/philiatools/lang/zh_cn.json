@@ -64,6 +64,8 @@
   "philiatools.config.generic.comment.noPushEnabled": "本地玩家不会被其他玩家或实体挤动，也不会被攻击击退。",
   "philiatools.config.generic.name.betterFlightEnabled": "更好的飞行",
   "philiatools.config.generic.comment.betterFlightEnabled": "让你更好的起飞",
+  "philiatools.config.generic.name.highlightDropsEnabled": "高亮掉落物",
+  "philiatools.config.generic.comment.highlightDropsEnabled": "高亮你周围的掉落物，如果掉落物很多，那么可能会导致客户端卡顿",
   "philiatools.config.generic.name.quickMineEnabled": "快速挖掘",
   "philiatools.config.generic.comment.quickMineEnabled": "开启后按「通用」页选择的模式加速手挖。默认关闭，仅在客户端生效。\n普通加速、客户端急迫II、伤害秒破参考彗星端（Meteor Client，GPL-3.0）；打印模式参考投影打印机（AGPL-3.0）。",
   "philiatools.config.generic.name.quickMineMode": "快速挖掘：模式",
