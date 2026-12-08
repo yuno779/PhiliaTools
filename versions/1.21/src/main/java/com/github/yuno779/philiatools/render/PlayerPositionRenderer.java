@@ -93,11 +93,14 @@ public final class PlayerPositionRenderer
         double fx = -syaw * cpitch;
         double fy = -spitch;
         double fz = cyaw * cpitch;
-        double rxv = cyaw;
-        double rzv = syaw;
-        double ux = syaw * spitch;
-        double uy = -cpitch;
-        double uz = -cyaw * spitch;
+        // 屏幕右 = forward × worldUp：面向 +Z(南) 时右手是 -X(西)，
+        // 所以是 (-cosYaw, 0, -sinYaw)。此前写成正号，导致左右镜像。
+        double rxv = -cyaw;
+        double rzv = -syaw;
+        // 屏幕上 = right × forward：此前整体取反，斜向方位会跟着偏。
+        double ux = -syaw * spitch;
+        double uy = cpitch;
+        double uz = cyaw * spitch;
 
         List<Marker> markers = new ArrayList<>();
         // 遍历客户端已加载的全部玩家，不设硬编码距离上限——远距离只影响
@@ -118,29 +121,48 @@ public final class PlayerPositionRenderer
             double forward = dx * fx + dy * fy + dz * fz;
             double right = dx * rxv + dz * rzv;
             double up = dx * ux + dy * uy + dz * uz;
-            double horiz = Math.sqrt(right * right + forward * forward);
 
-            // 只标记屏幕外的玩家；屏幕内本体可见，不画以免遮挡。
-            if (forward > 0.0 && horiz > 0.0001)
+            // 屏幕方位用玩家相对「当前视线」的透视投影方向，而不是水平方位角。
+            // 这样前下方的玩家标记落在屏幕下方（提示低头），前上方落在上方，
+            // 左右也对应屏幕左右——和拖动鼠标看到的方向一致。
+            double halfFov = Math.toRadians(70.0) / 2.0;
+            double tanHalf = Math.tan(halfFov);
+            double aspect = (double) sw / Math.max(1, sh);
+
+            double sx;
+            double sy;
+            double markNx;
+            double markNy;
+            if (forward > 0.0)
             {
-                double halfFov = Math.toRadians(70.0) / 2.0;
-                double tanHalf = Math.tan(halfFov);
-                double ndcX = (right / forward) / (tanHalf * (double) sw / Math.max(1, sh));
+                double ndcX = (right / forward) / (tanHalf * aspect);
                 double ndcY = (up / forward) / tanHalf;
+                // 屏幕内本体可见，不画标记以免遮挡。
                 if (Math.abs(ndcX) <= 1.0 && Math.abs(ndcY) <= 1.0)
                 {
                     continue;
                 }
+                // 投影方向归一化后映射到屏幕边缘椭圆。
+                double len = Math.sqrt(ndcX * ndcX + ndcY * ndcY);
+                double dirX = len > 0.0001 ? ndcX / len : 0.0;
+                double dirY = len > 0.0001 ? ndcY / len : 1.0;
+                sx = cx + dirX * rx;
+                sy = cy - dirY * ry;
+                markNx = dirX;
+                markNy = -dirY;
+            }
+            else
+            {
+                // 背后目标统一显示在屏幕最底边（而不是两侧），
+                // x 按水平方位沿底边展开，箭头指向下方提示转身。
+                double backSin = Math.sin(Math.atan2(right, -forward));
+                sx = cx + backSin * rx;
+                sy = cy + ry;
+                markNx = backSin;
+                markNy = 1.0;
             }
 
-            // 方位角：0 = 正前方，正右为 +，正后为 ±PI。
-            double angle = Math.atan2(right, forward);
-            double sinA = Math.sin(angle);
-            double cosA = Math.cos(angle);
-            double sx = cx + sinA * rx;
-            double sy = cy - cosA * ry;
-
-            markers.add(new Marker(target, sx, sy, sinA, -cosA, (float) Math.sqrt(distSq)));
+            markers.add(new Marker(target, sx, sy, markNx, markNy, (float) Math.sqrt(distSq)));
         }
 
         for (Marker marker : markers)
