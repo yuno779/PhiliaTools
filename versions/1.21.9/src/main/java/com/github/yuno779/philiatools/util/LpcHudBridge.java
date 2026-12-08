@@ -14,6 +14,7 @@ import com.github.yuno779.philiatools.config.Configs;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.locale.Language;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -34,6 +35,12 @@ public final class LpcHudBridge
 
     private LpcHudBridge()
     {
+    }
+
+    /** 取当前语言的原文后自行格式化，保留 %s / %d 等占位符。 */
+    private static String tr(String key, Object... args)
+    {
+        return String.format(Locale.ROOT, Language.getInstance().getOrDefault(key), args);
     }
 
     public static final class Snapshot
@@ -60,35 +67,39 @@ public final class LpcHudBridge
             this.speedPerTick = speedPerTick;
         }
 
-        static final Snapshot IDLE = new Snapshot(false, false, "空闲", "空闲", 0L, false, false, 0.0);
+        static final Snapshot IDLE = new Snapshot(false, false,
+                tr("philiatools.hud.lpc.idle"), tr("philiatools.hud.lpc.idle"),
+                0L, false, false, 0.0);
 
         public String workText()
         {
-            return this.active ? "运行中" : "空闲";
+            return this.active
+                    ? tr("philiatools.hud.lpc.running")
+                    : tr("philiatools.hud.lpc.idle");
         }
 
         public String schedulerText()
         {
             return this.active
-                    ? String.format(Locale.ROOT, "运行中 | Tick: %d", this.tick)
-                    : "已关闭";
+                    ? tr("philiatools.hud.lpc.runningTick", this.tick)
+                    : tr("philiatools.hud.lpc.closed");
         }
 
         public String statusText()
         {
             if (!this.active)
             {
-                return "空闲";
+                return tr("philiatools.hud.lpc.idle");
             }
             if (this.missingMaterial)
             {
-                return "缺材料";
+                return tr("philiatools.hud.lpc.missingMaterial");
             }
             if (this.waitingForBox)
             {
-                return "等待补料";
+                return tr("philiatools.hud.lpc.waitingBox");
             }
-            return "无目标";
+            return tr("philiatools.hud.lpc.noTarget");
         }
 
         public boolean isWarning()
@@ -104,15 +115,20 @@ public final class LpcHudBridge
 
     private static final ToolSpec[] TOOLS = {
             new ToolSpec("lpctools.tools.fillingAssistant.FillingAssistant", "FAConfig",
-                    "limitPlaceSpeedConfig", "placeableItemsConfig", "填充助手", "填充"),
+                    "limitPlaceSpeedConfig", "placeableItemsConfig",
+                    tr("philiatools.hud.lpc.tool.fillingAssistant"), tr("philiatools.hud.lpc.tool.filling")),
             new ToolSpec("lpctools.tools.tilingTool.TilingTool", "TTConfig",
-                    "limitOperationSpeed", null, "密铺", "密铺"),
+                    "limitOperationSpeed", null,
+                    tr("philiatools.hud.lpc.tool.tiling"), tr("philiatools.hud.lpc.tool.tiling")),
             new ToolSpec("lpctools.tools.liquidCleaner.LiquidCleaner", "LCConfig",
-                    "limitOperationSpeedConfig", "cleaningBlocks", "排流体", "排流体"),
+                    "limitOperationSpeedConfig", "cleaningBlocks",
+                    tr("philiatools.hud.lpc.tool.liquidCleaner"), tr("philiatools.hud.lpc.tool.liquidCleaner")),
             new ToolSpec("lpctools.tools.antiSpawner.AntiSpawner", "ASConfig",
-                    "limitOperationSpeedConfig", "placeableItems", "防刷怪铺设", "防刷怪"),
+                    "limitOperationSpeedConfig", "placeableItems",
+                    tr("philiatools.hud.lpc.tool.antiSpawner"), tr("philiatools.hud.lpc.tool.antiSpawnerShort")),
             new ToolSpec("lpctools.tools.spawnProofer.SpawnProofer", "ASConfig",
-                    "limitOperationSpeedConfig", "placeableItems", "防刷怪铺设", "防刷怪")
+                    "limitOperationSpeedConfig", "placeableItems",
+                    tr("philiatools.hud.lpc.tool.antiSpawner"), tr("philiatools.hud.lpc.tool.antiSpawnerShort"))
     };
 
     public static void tick()
@@ -144,7 +160,7 @@ public final class LpcHudBridge
         }
 
         List<String> names = new ArrayList<>();
-        String shortName = "空闲";
+        String shortName = tr("philiatools.hud.lpc.idle");
         double speed = 0.0;
         boolean missing = false;
 

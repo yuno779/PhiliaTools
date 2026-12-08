@@ -74,6 +74,21 @@ public class Configs implements IConfigHandler
         public static final ConfigBooleanHotkeyed BETTER_FLIGHT = toggle("betterFlightEnabled", false);
         // 高亮掉落物：给周围的掉落物描边高亮（原版光灵箭那种），仅客户端可见。
         public static final ConfigBooleanHotkeyed HIGHLIGHT_DROPS = toggle("highlightDropsEnabled", false);
+        // 显示玩家位置：屏幕四周显示其他玩家的方向、头像与距离。
+        public static final ConfigBooleanHotkeyed SHOW_PLAYER_POSITIONS = toggle("showPlayerPositionsEnabled", false);
+        // 客户端视野/UI/移动辅助开关，全部默认关闭。
+        public static final ConfigBooleanHotkeyed DISABLE_VIEW_OBSTRUCTION = toggle("disableViewObstructionEnabled", false);
+        public static final ConfigBooleanHotkeyed DISABLE_VIEW_DISTORTION = toggle("disableViewDistortionEnabled", false);
+        public static final ConfigBooleanHotkeyed BETTER_DAMAGE_SHAKE = toggle("betterDamageShakeEnabled", false);
+        public static final ConfigBooleanHotkeyed REMOVE_GUI_BACKGROUND = toggle("removeGuiBackgroundEnabled", false);
+        public static final ConfigBooleanHotkeyed PORTAL_GUI = toggle("portalGuiEnabled", false);
+        public static final ConfigBooleanHotkeyed DISABLE_SLOWDOWN = toggle("disableSlowdownEnabled", false);
+        public static final ConfigBooleanHotkeyed DISABLE_SLOWDOWN_ENHANCED = toggle("disableSlowdownEnhancedEnabled", false);
+        public static final ConfigBooleanHotkeyed WALK_ON_SURFACE = toggle("walkOnSurfaceEnabled", false);
+        // 单人免伤：多人模式下选项名标黄，功能本身不生效。
+        public static final ConfigBooleanHotkeyed IMMUNE_ALL_DAMAGE =
+                new ConfigBooleanHotkeyedSinglePlayer("immuneAllDamageEnabled", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
 
         // 快速挖掘：四种互斥算法，开关默认关闭。模式与倍率在「通用」页调整。
         public static final ConfigBooleanHotkeyed QUICK_MINE = toggle("quickMineEnabled", false);
@@ -150,19 +165,42 @@ public class Configs implements IConfigHandler
         public static final ConfigString MINIHUD_SEED = new ConfigString("minihudSeed", "")
                 .apply(Reference.CONFIG_PREFIX_GENERIC);
 
+        // 显示玩家位置：标记离屏幕边缘的距离（像素），在「通用」页调整。
+        public static final ConfigInteger SHOW_PLAYER_POSITIONS_EDGE_DISTANCE =
+                new ConfigInteger("showPlayerPositionsEdgeDistance", 16, 0, 200)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
         public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
                 LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST,
-                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT, HIGHLIGHT_DROPS);
+                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT, HIGHLIGHT_DROPS,
+                SHOW_PLAYER_POSITIONS,
+                DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
+                REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
+                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
                 SKIN_DOWNLOAD, BLOCK_MAP_ART, MINIHUD_SEED_FIX, LITEMATICA_SYNC_FIX,
                 LPC_TOOLS_QUICK_SHULKER, LPC_TOOLS_GUI, QUICK_MINE, SHOW_ENABLED_FEATURES, MASA_MOD_LIST,
-                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT, HIGHLIGHT_DROPS);
+                BETTER_BOAT, BETTER_SWIM, NO_PUSH, BETTER_FLIGHT, HIGHLIGHT_DROPS,
+                SHOW_PLAYER_POSITIONS,
+                DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
+                REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
+                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE);
+
+        /** 「禁用」分页：功能名标注为「禁用 XX」的开关（含改名后的禁用GUI背景）。 */
+        public static final List<IConfigBase> DISABLE_OPTIONS = ImmutableList.of(
+                DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION,
+                REMOVE_GUI_BACKGROUND, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED);
+
+        /** 「功能」分页：所有功能开关减去禁用类，避免两栏重复。 */
+        public static final List<IConfigBase> FEATURE_OPTIONS = OPTIONS.stream()
+                .filter(option -> !DISABLE_OPTIONS.contains(option))
+                .collect(ImmutableList.toImmutableList());
 
         private Features()
         {
@@ -184,6 +222,7 @@ public class Configs implements IConfigHandler
             .add(Features.QUICK_MINE_MODE)
             .add(Features.QUICK_MINE_MULTIPLIER)
             .add(Features.SHOW_ENABLED_FEATURES_FILTER)
+            .add(Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE)
             .addAll(Hotkeys.HOTKEY_LIST)
             .build();
 
@@ -202,6 +241,7 @@ public class Configs implements IConfigHandler
             .add(Features.QUICK_MINE_MODE)
             .add(Features.QUICK_MINE_MULTIPLIER)
             .add(Features.SHOW_ENABLED_FEATURES_FILTER)
+            .add(Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE)
             .add(Features.LITEMATICA_SYNC_INTENT)
             .add(Features.MINIHUD_TYPES_INITIALIZED)
             .build();

@@ -40,7 +40,7 @@ public abstract class BetterSwimGravityMixin
         if (Configs.Features.BETTER_SWIM.getBooleanValue()
                 && (Object) this instanceof Player
                 && Minecraft.getInstance().player == (Object) this
-                && ((Player) (Object) this).isInWater())
+                && (((Player) (Object) this).isInWater() || ((Player) (Object) this).isInLava()))
         {
             cir.setReturnValue(0.0D);
         }
@@ -64,7 +64,7 @@ public abstract class BetterSwimGravityMixin
         }
 
         LocalPlayer player = (LocalPlayer) (Object) this;
-        if (!player.isInWater())
+        if (!player.isInWater() && !player.isInLava())
         {
             return;
         }

@@ -11,6 +11,7 @@ import fi.dy.masa.malilib.util.InfoUtils;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 
 /** Vanilla re-pings entries whose state is INITIAL, so reset the cache on disconnect. */
@@ -48,6 +49,7 @@ public class JoinMultiplayerScreenMixin
         }
 
         servers.save();
-        InfoUtils.showGuiOrInGameMessage(Message.MessageType.INFO, "服务器列表已刷新，正在重新测速。");
+        InfoUtils.showGuiOrInGameMessage(Message.MessageType.INFO,
+                Language.getInstance().getOrDefault("philiatools.msg.serverListRefreshed"));
     }
 }

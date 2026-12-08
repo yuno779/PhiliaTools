@@ -11,21 +11,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Better Swim: neutral buoyancy for the local player in water.
+ * 更好的游泳：水中静止漂浮时不水流冲走。
  *
- * <p>Two vanilla forces are suppressed while the toggle is on and the player
- * is in water:
- * <ul>
- *   <li>water currents ({@code isPushedByFluid} drives the flow push added in
- *       {@code Entity.move}) — disabled, so the player is not swept away;</li>
- *   <li>gravity in {@code getEffectiveGravity} — zeroed, so the player neither
- *       sinks nor needs to keep swimming to stay at the same depth.</li>
- * </ul>
- *
- * <p>Bubble column lift is applied by {@code Entity.onAboveBubbleColumn /
- * onInsideBubbleColumn} straight onto {@code deltaMovement.y}, completely
- * separate from either of the two forces above. It is intentionally NOT
- * touched, so a still-floating player is still carried up by bubble columns.
+ * <p>水流推力（{@code isPushedByFluid}）在玩家于水中时关闭。
+ * 横向速度提升由 {@code WaterLateralSpeedMixin} 统一处理，纵向（重力、上浮、
+ * 气泡柱推力、松开空格/Shift 急停）完全不碰，因此与「禁用减速」系列共存时
+ * 只叠加横向提速，不互相抵消。
  */
 @Mixin(Player.class)
 public abstract class BetterSwimMixin
@@ -40,5 +31,4 @@ public abstract class BetterSwimMixin
             cir.setReturnValue(false);
         }
     }
-
 }

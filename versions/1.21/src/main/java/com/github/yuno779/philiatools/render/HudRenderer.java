@@ -15,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectUtil;
@@ -35,6 +36,12 @@ import net.minecraft.world.phys.HitResult;
 /** All HUD overlays are drawn through MaLiLib's game-overlay render hook. */
 public class HudRenderer implements IRenderer
 {
+    /** 取当前语言的原文后自行格式化，保留 %s / %.1f 等占位符。 */
+    private static String tr(String key, Object... args)
+    {
+        return String.format(Locale.ROOT, Language.getInstance().getOrDefault(key), args);
+    }
+
     @Override
     public void onRenderGameOverlayPost(GuiGraphics context)
     {
@@ -76,6 +83,8 @@ public class HudRenderer implements IRenderer
         {
             drawEnabledFeatures(context, mc);
         }
+
+        PlayerPositionRenderer.render(context, mc, player, level);
     }
 
     // ---- 显示已开启功能 -------------------------------------------------
@@ -117,7 +126,7 @@ public class HudRenderer implements IRenderer
 
         if (lines.isEmpty())
         {
-            lines.add("无已开启的功能");
+            lines.add(tr("philiatools.hud.noEnabledFeatures"));
         }
 
         int width = 0;
@@ -169,15 +178,16 @@ public class HudRenderer implements IRenderer
         int y = Configs.Features.LPC_GUI_Y.getIntegerValue();
 
         String label = "LPCTOOLS";
-        String line1 = String.format(Locale.ROOT, "工作：%s | 功能：%s",
+        String line1 = tr("philiatools.hud.lpc.workFunction",
                 state.workText(), state.shortFunction);
-        String line2 = String.format(Locale.ROOT, "调度：%s", state.schedulerText());
-        String line3 = String.format(Locale.ROOT,
-                "[%s] 放置 %.1f/s | 设置 %.0f/t 间隔0 | 扫描 %s | 状态 %s",
+        String line2 = tr("philiatools.hud.lpc.scheduler", state.schedulerText());
+        String line3 = tr("philiatools.hud.lpc.line3",
                 state.shortFunction,
                 0.0,
                 state.speedPerTick,
-                state.waitingForBox ? "运行" : "休眠",
+                state.waitingForBox
+                        ? tr("philiatools.hud.lpc.running")
+                        : tr("philiatools.hud.lpc.sleeping"),
                 state.statusText());
 
         // 与打印机一致:每行一个颜色,背景铺满整块面板。
@@ -252,23 +262,33 @@ public class HudRenderer implements IRenderer
         float progress = state.getDestroyProgress(player, level, pos);
         float percent = relativeMiningPercent(player);
         float rawCurrent = progress * 20.0F;
-        float rawPrevious = percent > 0 ? rawCurrent / (percent / 100.0F) : rawCurrent;
+        // 反推「之前速度」时 percent 极小会把数值放大到 Float.MAX_VALUE 量级，
+        // 因此只在 percent 合理时才计算，否则直接用当前速度。
+        float rawPrevious = percent >= 1.0F ? rawCurrent / (percent / 100.0F) : rawCurrent;
 
-        // Survival can never break more than one block per game tick without an
-        // auto-clicker. Cap the displayed rate instead of showing the raw
-        // "instant break" number (which can be dozens of blocks per second).
-        boolean capForSurvival = net.minecraft.client.Minecraft.getInstance().gameMode.getPlayerMode() == GameType.SURVIVAL;
-        float maxRate = capForSurvival ? 20.0F : Float.MAX_VALUE;
-        float currentBlocksPerSecond = Math.min(rawCurrent, maxRate);
-        float previousBlocksPerSecond = Math.min(rawPrevious, maxRate);
+        // 挖掘速度最快 20/s（每 tick 至多一个方块），所有游戏模式一律封顶，
+        // 避免创造/旁观或瞬间破坏时显示天文数字。
+        final float maxRate = 20.0F;
+        float currentBlocksPerSecond = clampRate(rawCurrent, maxRate);
+        float previousBlocksPerSecond = clampRate(rawPrevious, maxRate);
 
-        String line1 = String.format(Locale.ROOT, "挖掘速度 %.0f%%", percent);
+        String line1 = tr("philiatools.hud.mining.speed", percent);
         String line2 = percent > 0
-                ? String.format(Locale.ROOT, "当前 %s / 之前 %s",
+                ? tr("philiatools.hud.mining.currentPrevious",
                         formatRate(currentBlocksPerSecond), formatRate(previousBlocksPerSecond))
-                : String.format(Locale.ROOT, "当前 %s", formatRate(currentBlocksPerSecond));
+                : tr("philiatools.hud.mining.current", formatRate(currentBlocksPerSecond));
 
         drawBox(context, mc, centerX, y, line1, line2);
+    }
+
+    /** 把挖掘速率限制在 [0, max]，并过滤 NaN / Infinity。 */
+    private static float clampRate(float value, float max)
+    {
+        if (Float.isNaN(value) || value <= 0.0F)
+        {
+            return 0.0F;
+        }
+        return Math.min(value, max);
     }
 
     private static String formatRate(float blocksPerSecond)
@@ -343,16 +363,18 @@ public class HudRenderer implements IRenderer
             }
         }
 
-        String blockName = below == null ? "未找到池底" : level.getBlockState(below).getBlock().getName().getString();
+        String blockName = below == null
+                ? tr("philiatools.hud.water.noFloor")
+                : level.getBlockState(below).getBlock().getName().getString();
         float distance = below == null ? -1 : (float) (player.getY() - (below.getY() + 1));
-        String line1 = String.format(Locale.ROOT, "脚下方块: %s  距离: %.1f 格", blockName, Math.max(0, distance));
+        String line1 = tr("philiatools.hud.water.line1", blockName, Math.max(0, distance));
 
         int respiration = enchantmentLevel(player.getItemBySlot(EquipmentSlot.HEAD), Enchantments.RESPIRATION);
         float maxAir = (300.0F + respiration * 300.0F) / 20.0F;
         String air = player.hasEffect(MobEffects.WATER_BREATHING)
                 ? "∞"
-                : String.format(Locale.ROOT, "%.1f / %.1f 秒", player.getAirSupply() / 20.0F, maxAir);
-        String line2 = "氧气: " + air;
+                : tr("philiatools.hud.water.seconds", player.getAirSupply() / 20.0F, maxAir);
+        String line2 = tr("philiatools.hud.water.oxygen", air);
 
         int width = Math.max(mc.font.width(line1), mc.font.width(line2)) + 12;
         context.fill(x, y, x + width, y + 27, 0x90000000);
@@ -378,7 +400,7 @@ public class HudRenderer implements IRenderer
             int x = centerX - barWidth / 2;
             context.fill(x, y, x + barWidth, y + 6, 0x90000000);
             context.fill(x, y, x + (int) (barWidth * progress), y + 6, 0xFF70D0FF);
-            String label = String.format(Locale.ROOT, "三叉戟蓄力 %d%%", (int) (progress * 100));
+            String label = tr("philiatools.hud.trident.charge", (int) (progress * 100));
             context.drawCenteredString(mc.font, label, centerX, y - 11, 0xFFFFFFFF);
             y += 12;
         }
@@ -398,7 +420,7 @@ public class HudRenderer implements IRenderer
 
         if (returnTarget != null)
         {
-            String text = String.format(Locale.ROOT, "忠诚三叉戟返回: %.1f 格", returnTarget.distanceTo(player));
+            String text = tr("philiatools.hud.trident.return", returnTarget.distanceTo(player));
             int width = mc.font.width(text) + 12;
             context.fill(centerX - width / 2, y, centerX + width / 2, y + 14, 0x90000000);
             context.drawCenteredString(mc.font, text, centerX, y + 2, 0xFFA0FFB0);

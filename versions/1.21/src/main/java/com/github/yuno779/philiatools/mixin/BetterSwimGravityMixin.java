@@ -40,7 +40,7 @@ public abstract class BetterSwimGravityMixin
         if (Configs.Features.BETTER_SWIM.getBooleanValue()
                 && (Object) this instanceof Player
                 && Minecraft.getInstance().player == (Object) this
-                && ((Player) (Object) this).isInWater())
+                && (((Player) (Object) this).isInWater() || ((Player) (Object) this).isInLava()))
         {
             cir.setReturnValue(0.0D);
         }
@@ -64,13 +64,13 @@ public abstract class BetterSwimGravityMixin
         }
 
         LocalPlayer player = (LocalPlayer) (Object) this;
-        if (!player.isInWater())
+        if (!player.isInWater() && !player.isInLava())
         {
             return;
         }
 
-        var keys = player.input.keyPresses;
-        if (!keys.jump() && !keys.shift())
+        var keys = player.input;
+        if (!keys.jumping && !keys.shiftKeyDown)
         {
             var v = player.getDeltaMovement();
             player.setDeltaMovement(v.x, 0.0D, v.z);

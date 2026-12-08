@@ -16,8 +16,9 @@ import fi.dy.masa.malilib.gui.interfaces.IConfigGuiAllTab;
 import fi.dy.masa.malilib.util.StringUtils;
 
 /**
- * Masa 系通用配置页面：全部 / 通用 / 功能 / 热键 四个分页。
- * 全部：所有配置项；通用：MiniHUD 种子；功能：所有功能开关；热键：动作热键。
+ * Masa 系通用配置页面：全部 / 通用 / 功能 / 禁用 / 热键 五个分页。
+ * 全部：所有配置项；通用：MiniHUD 种子；功能：普通功能开关；禁用：功能名标注为
+ * 「禁用 XX」的开关；热键：动作热键。禁用栏放在功能与热键之间。
  * 与 Tweakeroo 等 Masa 系 Mod 保持相同的构造参数、分页按钮和翻译键规范，
  * 以免 PhiliaUI 接管布局后出现条目错位。
  */
@@ -83,12 +84,18 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
                     Configs.Features.MINIHUD_SEED,
                     Configs.Features.QUICK_MINE_MODE,
                     Configs.Features.QUICK_MINE_MULTIPLIER,
-                    Configs.Features.SHOW_ENABLED_FEATURES_FILTER));
+                    Configs.Features.SHOW_ENABLED_FEATURES_FILTER,
+                    Configs.Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE));
         }
         else if (tab == ConfigGuiTab.FEATURES)
         {
             // 一般功能开关（Tweakeroo 式的开关 + 热键编辑行）。
-            return ConfigOptionWrapper.createFor(Configs.Features.OPTIONS);
+            return ConfigOptionWrapper.createFor(Configs.Features.FEATURE_OPTIONS);
+        }
+        else if (tab == ConfigGuiTab.DISABLES)
+        {
+            // 禁用类功能：功能名标注为「禁用 XX」的开关，单独归到禁用栏。
+            return ConfigOptionWrapper.createFor(Configs.Features.DISABLE_OPTIONS);
         }
         else if (tab == ConfigGuiTab.HOTKEYS)
         {
@@ -142,6 +149,7 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
         ALL      (IConfigGuiAllTab.getTranslationKey()),
         GENERAL  ("philiatools.gui.button.config_gui.general"),
         FEATURES ("philiatools.gui.button.config_gui.features"),
+        DISABLES ("philiatools.gui.button.config_gui.disables"),
         HOTKEYS  ("philiatools.gui.button.config_gui.hotkeys");
 
         private final String translationKey;

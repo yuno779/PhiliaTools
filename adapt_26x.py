@@ -25,10 +25,26 @@ def main():
     # MiniHUD 0.39+/0.40+/0.41+ no longer force-disables the user's structure
     # toggles. The 1.21.11 guard mixins target calls that do not exist there,
     # so they must not be applied in 26.x (they would fail with require=1).
-    for name in ("MiniHudDataStorageMixin.java", "MiniHudDataManagerMixin.java"):
+    # These dev23+ GUI mixins rely on the 1.21.x GuiGraphics/RenderPipelines
+    # rendering API which 26.x replaced entirely. They cannot compile there,
+    # so exclude them (the underlying toggles remain harmless no-ops).
+    INCOMPATIBLE_26X_MIXINS = (
+        "MiniHudDataStorageMixin.java", "MiniHudDataManagerMixin.java",
+        "NoPushKnockbackMixin.java",
+        "GameRendererEffectsMixin.java", "GuiOverlaysMixin.java",
+        "MasaGuiBackgroundMixin.java", "PortalGuiMixin.java",
+        "ScreenBackgroundMixin.java",
+        "ViewObstructionFogMixin.java", "ViewObstructionLevelMixin.java",
+        "ViewObstructionLightMixin.java", "ViewObstructionScreenEffectMixin.java",
+    )
+    for name in INCOMPATIBLE_26X_MIXINS:
         path = os.path.join(java_root, "mixin", name)
         if os.path.exists(path):
             os.remove(path)
+    # PlayerPositionRenderer uses the old GUI blit/font API.
+    ppr = os.path.join(java_root, "render", "PlayerPositionRenderer.java")
+    if os.path.exists(ppr):
+        os.remove(ppr)
 
     # LPCTools quick-shulker mixins are kept on the 26.x track as well.
     # The LPCTools API used by 26.1/26.2 is the "old" one (PlaceBlockTick,
@@ -185,18 +201,31 @@ def main():
                     "    private void philiaTools$overrideInput(CallbackInfo ci)",
                     "    private void philiaTools$overrideInput(boolean flag, float partialTick, CallbackInfo ci)")
 
+            # Minecraft.isSingleplayer() was renamed to hasSingleplayerServer()
+            # in 26.2+ (26.1 has both). Use the universally available method.
+            s = s.replace("mc.isSingleplayer()", "mc.hasSingleplayerServer()")
+
             if s != orig:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(s)
 
-    # mixins.json: the two legacy toggle guards are not applicable to 26.x
+    # mixins.json: drop mixins that don't apply to 26.x
     mpath = os.path.join(DST, "main", "resources", "philiatools.mixins.json")
     with open(mpath, "r", encoding="utf-8") as f:
         m = f.read()
-    m = m.replace('    "MiniHudDataStorageMixin",\n', '')
-    m = m.replace('    "MiniHudDataManagerMixin",\n', '')
+    for _m in INCOMPATIBLE_26X_MIXINS:
+        m = m.replace('    "%s",\n' % _m.replace('.java', ''), '')
     with open(mpath, "w", encoding="utf-8") as f:
         f.write(m)
+
+    # HudRenderer referenced PlayerPositionRenderer, which is excluded on 26.x.
+    hr = os.path.join(java_root, "render", "HudRenderer.java")
+    if os.path.exists(hr):
+        with open(hr, "r", encoding="utf-8") as f:
+            h = f.read()
+        h = h.replace("        PlayerPositionRenderer.render(context, mc, player, level);\n", "")
+        with open(hr, "w", encoding="utf-8") as f:
+            f.write(h)
 
     print("Adapted baseline -> build-26x/src (MiniHUD feature kept)")
 

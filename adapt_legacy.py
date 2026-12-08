@@ -59,6 +59,148 @@ def adapt(target_dir, version):
                 s = s.replace("net.minecraft.world.entity.projectile.arrow.ThrownTrident",
                               "net.minecraft.world.entity.projectile.ThrownTrident")
 
+            # ---- AbstractBoat package move (1.21.11 moved it into .boat) ------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9"):
+                s = s.replace("net.minecraft.world.entity.vehicle.boat.AbstractBoat",
+                              "net.minecraft.world.entity.vehicle.AbstractBoat")
+
+            # ---- Camera.entity() accessor -> getEntity() on older versions ----
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9"):
+                s = s.replace("camera.entity()", "camera.getEntity()")
+
+            # ================= dev23~dev42 new-feature adaptations =============
+
+            # ---- PlayerSkin moved to world.entity.player only in 1.21.9+ -----
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6"):
+                s = s.replace("import net.minecraft.world.entity.player.PlayerSkin;",
+                              "import net.minecraft.client.resources.PlayerSkin;")
+
+            # ---- FogRenderer package (fog sub-package added in 1.21.6) -------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5"):
+                s = s.replace("import net.minecraft.client.renderer.fog.FogRenderer;",
+                              "import net.minecraft.client.renderer.FogRenderer;")
+
+            # ---- PlayerSkin.texture() instead of body().texturePath() --------
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6"):
+                s = s.replace("skin.body().texturePath()", "skin.texture()")
+
+            # ---- MobEffects: SLOWNESS -> MOVEMENT_SLOWDOWN before 1.21.5 -----
+            if version in ("1.21", "1.21.2", "1.21.4"):
+                s = s.replace("MobEffects.SLOWNESS", "MobEffects.MOVEMENT_SLOWDOWN")
+
+            # ---- RenderPipelines/GuiGraphics.blit: added in 1.21.5 -----------
+            # Before 1.21.5 GuiGraphics.blit takes Function<ResourceLocation,RenderType>
+            # and there is no RenderPipelines class. Adapt the renderer to the
+            # legacy RenderType.guiTextured pipeline form.
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5"):
+                # PlayerPositionRenderer: replace RenderPipeline field/import with
+                # a Function<ResourceLocation,RenderType> pointing at guiTextured.
+                s = s.replace("import com.mojang.blaze3d.pipeline.RenderPipeline;\n", "")
+                s = s.replace("import net.minecraft.client.renderer.RenderPipelines;\n", "")
+                s = s.replace(
+                    "private static final RenderPipeline PIPELINE = RenderPipelines.GUI_TEXTURED;",
+                    "private static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.RenderType> PIPELINE = net.minecraft.client.renderer.RenderType::guiTextured;")
+                # GuiOverlaysMixin vignette: RenderType has no vignette() factory in
+                # these versions; reuse gui() so the red overlay still renders.
+                s = s.replace("import net.minecraft.client.renderer.RenderPipelines;\n", "")
+                s = s.replace("RenderPipelines.VIGNETTE", "net.minecraft.client.renderer.RenderType::guiTextured")
+
+            # ---- GuiGraphics.pose(): Matrix3x2fStack from 1.21.6 -------------
+            # Before 1.21.6 pose() returns PoseStack (3-arg translate, pushPose/
+            # popPose, rotateZ instead of rotate).
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5"):
+                s = s.replace("gui.pose().pushMatrix()", "gui.pose().pushPose()")
+                s = s.replace("gui.pose().popMatrix()", "gui.pose().popPose()")
+                s = s.replace("gui.pose().translate(x, y);", "gui.pose().translate(x, y, 0.0F);")
+                s = s.replace(
+                    "gui.pose().rotate(rotation);",
+                    "gui.pose().mulPose(new org.joml.Quaternionf().fromAxisAngleDeg(\n"
+                    "                    new org.joml.Vector3f(0.0F, 0.0F, 1.0F), (float) Math.toDegrees(rotation)));")
+
+            # ---- ARGB utility: added in 1.21.2 -------------------------------
+            if version in ("1.21",):
+                s = s.replace("import net.minecraft.util.ARGB;\n", "")
+                s = s.replace(
+                    "int color = ARGB.colorFromFloat(1.0F, 0.0F, strength, strength);",
+                    "int color = (0xFF << 24)\n"
+                    "                | ((int) (strength * 255.0F) << 16)\n"
+                    "                | ((int) (strength * 255.0F) << 8);")
+
+            # ---- InsideBlockEffectApplier: added in 1.21.5 -------------------
+            # WebBlock.entityInside signature differs; drop the source-level
+            # cobweb mixin (covered by NoSlowdownEntityMixin makeStuckInBlock).
+            if version in ("1.21", "1.21.2", "1.21.4"):
+                s = s.replace("import net.minecraft.world.entity.InsideBlockEffectApplier;\n", "")
+                s = s.replace(
+                    "private void philiaTools$noCobwebSlow(BlockState state, Level level, BlockPos pos,\n"
+                    "                                          Entity entity, InsideBlockEffectApplier effectApplier,\n"
+                    "                                          boolean falling, CallbackInfo ci)",
+                    "private void philiaTools$noCobwebSlow(BlockState state, Level level, BlockPos pos,\n"
+                    "                                          Entity entity, CallbackInfo ci)")
+
+            # ---- outlineColor on render state: added in 1.21.5 ---------------
+            # The RenderState highlighter mixin cannot apply; the main
+            # HighlightDropsMixin still handles glowing. Stub this mixin out.
+            if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6") and name == "HighlightDropsRenderStateMixin.java":
+                s = '''package com.github.yuno779.philiatools.mixin;
+
+/** Legacy stub: outlineColor is unavailable on old EntityRenderState.
+ *  Highlighting is handled by HighlightDropsMixin instead. */
+public abstract class HighlightDropsRenderStateMixin
+{
+}
+'''
+
+            # ---- 1.21.0 old input system: no keyPresses/ClientInput ----------
+            if version in ("1.21",):
+                s = s.replace("player.input.keyPresses", "player.input")
+                s = s.replace("keys.jump()", "keys.jumping")
+                s = s.replace("keys.shift()", "keys.shiftKeyDown")
+                s = s.replace("keys.forward()", "keys.forwardImpulse > 0.0F")
+                s = s.replace("!player.input.forward()", "!(player.input.forwardImpulse > 0.0F)")
+                s = s.replace("player.input.forward()", "(player.input.forwardImpulse > 0.0F)")
+                s = s.replace(
+                    "import net.minecraft.client.player.ClientInput;\n", "")
+                # KeyboardInputMixin's special-case body (further below) already
+                # uses the old Input fields; skip generic keyPresses swap on it.
+                if name == "KeyboardInputMixin.java":
+                    s = s.replace("input.keyPresses = ", "input.input = ")
+
+                # 1.21.0 has Boat (no AbstractBoat), and Entity.getYRot()/getXRot()
+                # have no partial-tick overload.
+                s = s.replace("net.minecraft.world.entity.vehicle.AbstractBoat",
+                              "net.minecraft.world.entity.vehicle.Boat")
+                s = s.replace("AbstractBoat", "Boat")
+                s = s.replace("self.getYRot(partial)", "self.getYRot()")
+                s = s.replace("self.getXRot(partial)", "self.getXRot()")
+
+                # 1.21.0 GuiGraphics.blit has no RenderPipeline/Function parameter.
+                # Simplify the vignette blit to the plain 6-arg form (no tint).
+                if name == "GuiOverlaysMixin.java":
+                    s = s.replace(
+                        "graphics.blit(net.minecraft.client.renderer.RenderType::guiTextured, PHILIA_VIGNETTE,\n"
+                        "                0, 0, 0.0F, 0.0F, width, height, width, height, color);",
+                        "graphics.blit(PHILIA_VIGNETTE, 0, 0, 0.0F, 0.0F, width, height, width, height);")
+
+                # 1.21.0: simplify PlayerPositionRenderer face blit to the 8-arg
+                # legacy form and drop the RenderPipeline constant entirely.
+                if name == "PlayerPositionRenderer.java":
+                    s = s.replace(
+                        "private static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.RenderType> PIPELINE = net.minecraft.client.renderer.RenderType::guiTextured;\n",
+                        "")
+                    s = s.replace(
+                        "gui.blit(PIPELINE, skin, x, y, 8.0F, 8.0F,\n"
+                        "                FACE_SIZE, FACE_SIZE, FACE_PIXELS, FACE_PIXELS,\n"
+                        "                SKIN_TEX_SIZE, SKIN_TEX_SIZE, tint);",
+                        "gui.blit(skin, x, y, 8.0F, 8.0F,\n"
+                        "                FACE_SIZE, FACE_SIZE, SKIN_TEX_SIZE, SKIN_TEX_SIZE);")
+                    s = s.replace(
+                        "gui.blit(PIPELINE, skin, x, y, 40.0F, 8.0F,\n"
+                        "                FACE_SIZE, FACE_SIZE, FACE_PIXELS, FACE_PIXELS,\n"
+                        "                SKIN_TEX_SIZE, SKIN_TEX_SIZE, tint);",
+                        "gui.blit(skin, x, y, 40.0F, 8.0F,\n"
+                        "                FACE_SIZE, FACE_SIZE, SKIN_TEX_SIZE, SKIN_TEX_SIZE);")
+
             # ---- malilib < 0.27: no GuiContext / IConfigGuiAllTab -------------
             if version in ("1.21", "1.21.2", "1.21.4", "1.21.5", "1.21.6", "1.21.9"):
                 s = s.replace("import fi.dy.masa.malilib.render.GuiContext;",
