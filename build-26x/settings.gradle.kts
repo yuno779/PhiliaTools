@@ -29,7 +29,7 @@ for (version in remapVersions) {
 }
 
 val versions = listOf(
-    "26.1", "26.2", "26.3"
+    "26.1", "26.2", "26.3", "26.4"
 )
 for (version in versions) {
     include(":$version")

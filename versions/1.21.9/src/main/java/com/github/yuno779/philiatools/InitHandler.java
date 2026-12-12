@@ -6,6 +6,7 @@ import com.github.yuno779.philiatools.event.ClientTicks;
 import com.github.yuno779.philiatools.event.InputHandler;
 import com.github.yuno779.philiatools.gui.GuiConfigs;
 import com.github.yuno779.philiatools.render.HudRenderer;
+import com.github.yuno779.philiatools.render.WorldAssistantRenderer;
 import fi.dy.masa.malilib.config.ConfigManager;
 import fi.dy.masa.malilib.event.InputEventHandler;
 import fi.dy.masa.malilib.event.RenderEventHandler;
@@ -26,6 +27,7 @@ public class InitHandler implements IInitializationHandler
 
         InputEventHandler.getKeybindManager().registerKeybindProvider(InputHandler.INSTANCE);
         RenderEventHandler.getInstance().registerGameOverlayRenderer(new HudRenderer());
+        RenderEventHandler.getInstance().registerWorldLastRenderer(new WorldAssistantRenderer());
         TickHandler.getInstance().registerClientTickHandler(new ClientTicks());
 
         Callbacks.init();

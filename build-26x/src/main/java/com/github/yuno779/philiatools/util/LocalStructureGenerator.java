@@ -120,7 +120,15 @@ public final class LocalStructureGenerator
             }
 
             ChunkGenerator generator = new NoiseBasedChunkGenerator(biomeSource, settingsHolder);
-            //#if MC>=260300
+            //#if MC>=260400
+            //$$            RandomState randomState = RandomState.createForTesting(
+            //$$                    registries.lookupOrThrow(Registries.NOISE), seed, settings);
+            //$$            net.minecraft.world.level.biome.Climate.Sampler sampler =
+            //$$                    randomState.createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED);
+            //$$            ChunkGeneratorStructureState state = ChunkGeneratorStructureState.createForNormal(
+            //$$                    randomState, seed, new ChunkPos(mc.player.chunkPosition().x(), mc.player.chunkPosition().z()),
+            //$$                    biomeSource, structureSets);
+            //#elseif MC>=260300
             RandomState randomState = RandomState.create(
                     registries.lookupOrThrow(Registries.NOISE), seed, settings);
             net.minecraft.world.level.biome.Climate.Sampler sampler =
@@ -189,7 +197,13 @@ public final class LocalStructureGenerator
                                     // Woodland Mansions appear in mid-ocean. Use the
                                     // structure's real whitelist so biome compatibility
                                     // matches vanilla / seed finders exactly.
-                                    //#if MC>=260300
+                                    //#if MC>=260400
+                                    //$$                                    StructureStart start = structure.generate(
+                                    //$$                                            structureHolder, dimension, registries, generator, biomeSource,
+                                    //$$                                            sampler, randomState, templateManager, seed, new ChunkPos(chunkX, chunkZ),
+                                    //$$                                            heightAccessor,
+                                    //$$                                            structure.biomes()::contains);
+                                    //#elseif MC>=260300
                                     StructureStart start = structure.generate(
                                             structureHolder, dimension, registries, generator, biomeSource,
                                             sampler, randomState, templateManager, seed, new ChunkPos(chunkX, chunkZ),
@@ -203,7 +217,12 @@ public final class LocalStructureGenerator
                                     //$$                                            structure.biomes()::contains);
                                     //#endif
 
+                                    //#if MC>=260400
+                                    //$$                                    // 26.4 移除了 isValid()；等价判断为「是否生成了实际结构块」。
+                                    //$$                                    if (start == null || start.getPieces().isEmpty())
+                                    //#else
                                     if (start == null || !start.isValid())
+                                    //#endif
                                     {
                                         continue;
                                     }

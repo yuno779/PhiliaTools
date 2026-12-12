@@ -13,6 +13,7 @@ import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.interfaces.IConfigGuiAllTab;
+import fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptions;
 import fi.dy.masa.malilib.util.StringUtils;
 
 /**
@@ -85,7 +86,13 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
                     Configs.Features.QUICK_MINE_MODE,
                     Configs.Features.QUICK_MINE_MULTIPLIER,
                     Configs.Features.SHOW_ENABLED_FEATURES_FILTER,
-                    Configs.Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE));
+                    Configs.Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE,
+                    Configs.Features.WORLD_ASSIST_BLOCKS,
+                    Configs.Features.WORLD_ASSIST_FLUIDS,
+                    Configs.Features.WORLD_ASSIST_RANGE,
+                    Configs.Features.WORLD_ASSIST_TRENCH,
+                    Configs.Features.WORLD_ASSIST_COLOR,
+                    Configs.Features.WORLD_ASSIST_LINE_WIDTH));
         }
         else if (tab == ConfigGuiTab.FEATURES)
         {
@@ -127,6 +134,13 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
     protected boolean useKeybindSearch()
     {
         return true;
+    }
+
+    @Override
+    protected WidgetListConfigOptions createListWidget(int x, int y)
+    {
+        return new WorldAssistConfigList(x, y, this.getBrowserWidth(), this.getBrowserHeight(),
+                this.getConfigWidth(), 0F, this.useKeybindSearch(), this);
     }
 
     private record ButtonListener(ConfigGuiTab tab, GuiConfigs parent) implements IButtonActionListener

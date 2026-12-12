@@ -47,6 +47,16 @@ configurations.all {
     }
 }
 
+// libs/ 目录被 .gitignore 忽略，因此从官方 Modrinth CDN 自动补齐编译期所需的 jar。
+// 这样在干净 clone 后也能直接构建，无需手动放置依赖。
+val lpcToolsJarName = "lpctools-0.5.4+mc26.2.jar"
+val lpcToolsJar = rootProject.file("libs/$lpcToolsJarName")
+if (!lpcToolsJar.exists()) {
+    downloadDependencyMod(
+        "https://cdn.modrinth.com/data/mogwUCSX/versions/PCAQutwt/LPCTools-0.5.4%2Bmc26.2.jar",
+        lpcToolsJarName)
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
@@ -56,9 +66,22 @@ dependencies {
     compileOnly("maven.modrinth:minihud:$minihud")
     // LPCTools quick-shulker mixins: compile-only bridge types (old API).
     // New-API mixins use string targets and need no compile-time class.
-    compileOnly(fileTree(rootProject.file("libs")) { include("lpctools-0.5.4+mc26.2.jar") })
+    compileOnly(files(lpcToolsJar))
     // 仅用于 runClient 中打开 masa 系配置界面做视觉验证，并非本模组的运行前置
-    implementation("maven.modrinth:litematica:$litematica")
+    // 若 Modrinth maven 尚未同步该版本，可用 litematica_local 指向 libs 中的官方 jar，
+    // 并在缺失时从官方 CDN 自动补齐。
+    val litematicaLocal = project.findProperty("litematica_local")?.toString()
+    if (litematicaLocal != null) {
+        val localJar = rootProject.file("libs/$litematicaLocal")
+        if (!localJar.exists()) {
+            downloadDependencyMod(
+                "https://cdn.modrinth.com/data/bEpr0Arc/versions/HY9kZb7x/litematica-fabric-26.4-0.30.0.jar",
+                litematicaLocal)
+        }
+        implementation(files(localJar))
+    } else {
+        implementation("maven.modrinth:litematica:$litematica")
+    }
 }
 
 loom {

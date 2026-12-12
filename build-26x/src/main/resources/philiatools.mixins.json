@@ -48,7 +48,8 @@
     "LpcOldLiquidGuiGuardMixin",
     "LpcNewFillingAssistantMixin",
     "LpcNewSpawnProoferMixin",
-    "LpcNewLiquidGuiGuardMixin"
+    "LpcNewLiquidGuiGuardMixin",
+    "WorldAssistantBlockChangeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

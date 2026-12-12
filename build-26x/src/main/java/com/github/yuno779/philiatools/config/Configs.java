@@ -20,6 +20,7 @@ import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.config.IConfigHandler;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigColor;
 import fi.dy.masa.malilib.config.options.ConfigDouble;
 import fi.dy.masa.malilib.config.options.ConfigInteger;
 import fi.dy.masa.malilib.config.options.ConfigOptionList;
@@ -170,6 +171,31 @@ public class Configs implements IConfigHandler
                 new ConfigInteger("showPlayerPositionsEdgeDistance", 16, 0, 200)
                         .apply(Reference.CONFIG_PREFIX_GENERIC);
 
+        // 世吞运维助手：客户端穿墙线框高亮指定方块。默认关闭。
+        public static final ConfigBooleanHotkeyed WORLD_ASSIST =
+                toggle("worldAssistEnabled", false);
+
+        // 世吞运维助手参数（均在「通用」页）。这些值随配置持久化，退出客户端不清空，
+        // 只在玩家手动编辑或点击「同步投影选区」时改变。
+        public static final ConfigBlockStateList WORLD_ASSIST_BLOCKS =
+                new ConfigBlockStateList("worldAssistBlocks", ImmutableList.of())
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigBoolean WORLD_ASSIST_FLUIDS =
+                new ConfigBoolean("worldAssistFluids", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigString WORLD_ASSIST_RANGE =
+                new ConfigString("worldAssistRange", "0,0,0;0,0,0")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigBoolean WORLD_ASSIST_TRENCH =
+                new ConfigBoolean("worldAssistTrench", false)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigColor WORLD_ASSIST_COLOR =
+                new ConfigColor("worldAssistColor", "0xFFE4E1")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+        public static final ConfigDouble WORLD_ASSIST_LINE_WIDTH =
+                new ConfigDouble("worldAssistLineWidth", 2.0, 0.5, 10.0)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
         public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
@@ -179,7 +205,7 @@ public class Configs implements IConfigHandler
                 SHOW_PLAYER_POSITIONS,
                 DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
                 REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
-                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE);
+                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
@@ -190,7 +216,7 @@ public class Configs implements IConfigHandler
                 SHOW_PLAYER_POSITIONS,
                 DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
                 REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
-                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE);
+                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST);
 
         /** 「禁用」分页：功能名标注为「禁用 XX」的开关（含改名后的禁用GUI背景）。 */
         public static final List<IConfigBase> DISABLE_OPTIONS = ImmutableList.of(
@@ -223,6 +249,12 @@ public class Configs implements IConfigHandler
             .add(Features.QUICK_MINE_MULTIPLIER)
             .add(Features.SHOW_ENABLED_FEATURES_FILTER)
             .add(Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE)
+            .add(Features.WORLD_ASSIST_BLOCKS)
+            .add(Features.WORLD_ASSIST_FLUIDS)
+            .add(Features.WORLD_ASSIST_RANGE)
+            .add(Features.WORLD_ASSIST_TRENCH)
+            .add(Features.WORLD_ASSIST_COLOR)
+            .add(Features.WORLD_ASSIST_LINE_WIDTH)
             .addAll(Hotkeys.HOTKEY_LIST)
             .build();
 
@@ -242,6 +274,12 @@ public class Configs implements IConfigHandler
             .add(Features.QUICK_MINE_MULTIPLIER)
             .add(Features.SHOW_ENABLED_FEATURES_FILTER)
             .add(Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE)
+            .add(Features.WORLD_ASSIST_BLOCKS)
+            .add(Features.WORLD_ASSIST_FLUIDS)
+            .add(Features.WORLD_ASSIST_RANGE)
+            .add(Features.WORLD_ASSIST_TRENCH)
+            .add(Features.WORLD_ASSIST_COLOR)
+            .add(Features.WORLD_ASSIST_LINE_WIDTH)
             .add(Features.LITEMATICA_SYNC_INTENT)
             .add(Features.MINIHUD_TYPES_INITIALIZED)
             .build();
