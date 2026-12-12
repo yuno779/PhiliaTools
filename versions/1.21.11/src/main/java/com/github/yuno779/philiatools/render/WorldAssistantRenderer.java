@@ -139,8 +139,6 @@ public class WorldAssistantRenderer implements IRenderer
     private String lastConfigKey = "";
 
     /** 诊断：上次汇总日志时间与累计 drawPost 次数。 */
-    private long lastDiagMs = -1L;
-    private long drawPostCount = 0;
 
     /** 当前注册的渲染器实例，供方块变化 mixin 回调使用。 */
     private static WorldAssistantRenderer activeInstance;
@@ -289,57 +287,10 @@ public class WorldAssistantRenderer implements IRenderer
         Vec3 camPos = RenderUtils.camPos();
         drawOutlines(color, lineWidth, camPos);
 
-        diagnostics(range, fluids, selected, camPos);
     }
 
     /** 每 2 秒打印一次整条渲染链路的计数，定位框不显示断在哪一环。 */
-    private void diagnostics(WorldAssistantRange range, boolean fluids,
-                             Set<Block> selected, Vec3 camPos)
-    {
-        long now = System.currentTimeMillis();
-        if (this.lastDiagMs >= 0L && now - this.lastDiagMs < 2000L)
-        {
-            return;
-        }
-        this.lastDiagMs = now;
-
-        int totalHits = 0;
-        int uploaded = 0;
-        int nearestHits = 0;
-        BlockPos player = Minecraft.getInstance().player.blockPosition();
-        for (Map.Entry<Long, ChunkCache> e : this.chunkCaches.entrySet())
-        {
-            ChunkCache c = e.getValue();
-            totalHits += c.hits.size();
-            if (c.uploaded)
-            {
-                uploaded++;
-            }
-            int cx = ChunkPos.getX(e.getKey());
-            int cz = ChunkPos.getZ(e.getKey());
-            if (Math.abs(cx - (player.getX() >> 4)) <= 2 &&
-                Math.abs(cz - (player.getZ() >> 4)) <= 2)
-            {
-                nearestHits += c.hits.size();
-            }
-        }
-
-        String msg = String.format(
-                "[PhiliaTools DIAG] rangeValid=%s range=(%d,%d,%d)-(%d,%d,%d) " +
-                        "fluids=%s selectedBlocks=%d player=(%d,%d,%d) " +
-                        "chunkMin=(%d,%d) chunkMax=(%d,%d) " +
-                        "queueSize=%d scanIndex=%d caches=%d uploaded=%d " +
-                        "totalHits=%d nearestHits=%d drawPostCalls=%d cam=(%.1f,%.1f,%.1f)",
-                range.valid, range.minX, range.minY, range.minZ,
-                range.maxX, range.maxY, range.maxZ, fluids, selected.size(),
-                player.getX(), player.getY(), player.getZ(),
-                this.chunkMinX, this.chunkMinZ, this.chunkMaxX, this.chunkMaxZ,
-                this.scanQueue.size(), this.scanIndex, this.chunkCaches.size(),
-                uploaded, totalHits, nearestHits, this.drawPostCount,
-                camPos.x, camPos.y, camPos.z);
-        MaLiLib.LOGGER.warn(msg);
-    }
-
+    
     /** 清空所有缓存与扫描状态，释放 GPU 缓冲。 */
     private void clearAll()
     {
@@ -583,7 +534,6 @@ public class WorldAssistantRenderer implements IRenderer
             {
                 // useColor=false：顶点自带颜色；useOffset=false：线框 shader 不用 ModelOffset。
                 cache.ctx.drawPost(null, false, false);
-                this.drawPostCount++;
             }
             catch (Exception e)
             {
@@ -629,11 +579,6 @@ public class WorldAssistantRenderer implements IRenderer
             }
             cache.ctx.upload();
             cache.uploaded = true;
-            if (this.drawPostCount == 0L)
-            {
-                MaLiLib.LOGGER.warn("[PhiliaTools DIAG] first VBO uploaded: hits={} origin=({},{})",
-                        cache.hits.size(), originX, originZ);
-            }
         }
         catch (Exception e)
         {

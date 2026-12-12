@@ -56,7 +56,6 @@ public final class VanillaRegistryRebuilder
 
                 if (jsonPaths.isEmpty())
                 {
-                    PhiliaTools.LOGGER.warn("[SeedFix] no vanilla data files found on classpath");
                     cached = null;
                     return null;
                 }
@@ -65,7 +64,6 @@ public final class VanillaRegistryRebuilder
                 // RegistryDataLoader only needs the InputStream, not pack metadata.
                 PackResources dummy = new DummyPackResources();
                 ClasspathDataResourceManager rm = new ClasspathDataResourceManager(dummy, jsonPaths);
-                PhiliaTools.LOGGER.info("[SeedFix] loaded {} vanilla data files", rm.size());
 
                 // worldgen codecs reference built-in registries AND their
                 // tags (e.g. #minecraft:enchantable/*). Reproduce the vanilla
@@ -78,12 +76,9 @@ public final class VanillaRegistryRebuilder
                 List<HolderLookup.RegistryLookup<?>> context =
                         net.minecraft.tags.TagLoader.buildUpdatedLookups(staticLayer, pendingTags);
                 cached = RegistryDataLoader.load(rm, context, RegistryDataLoader.WORLDGEN_REGISTRIES);
-                PhiliaTools.LOGGER.info("[SeedFix] rebuilt worldgen registries, structure_set present: {}",
-                        cached.lookup(Registries.STRUCTURE_SET).isPresent());
             }
             catch (Throwable t)
             {
-                PhiliaTools.LOGGER.warn("[SeedFix] registry rebuild failed: {}", t.toString());
                 cached = null;
             }
 
@@ -147,7 +142,6 @@ public final class VanillaRegistryRebuilder
         }
         catch (Throwable t)
         {
-            PhiliaTools.LOGGER.warn("[SeedFix] data file discovery failed: {}", t.toString());
         }
 
         // Last resort: derive the game jar from Minecraft's own code source.

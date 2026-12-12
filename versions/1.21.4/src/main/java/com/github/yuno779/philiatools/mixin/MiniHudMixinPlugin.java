@@ -61,8 +61,6 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
         lpcToolsOldPresent = isPresent(LPCTOOLS_OLD_RUNNER);
         lpcToolsNewPresent = isPresent(LPCTOOLS_NEW_RUNNER);
 
-        LOGGER.info("[LPC Quick Shulker] mixin availability: quickShulker={}, lpcOld={}, lpcNew={}",
-                quickShulkerPresent, lpcToolsOldPresent, lpcToolsNewPresent);
     }
 
     @Override
@@ -91,11 +89,6 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
                 || mixinClassName.endsWith("LpcOldLiquidGuiGuardMixin"))
         {
             boolean apply = quickShulkerPresent && lpcToolsOldPresent;
-            if (!apply)
-            {
-                LOGGER.warn("[LPC Quick Shulker] skipping old-API mixin {}: quickShulker={}, lpcOld={}",
-                        mixinClassName, quickShulkerPresent, lpcToolsOldPresent);
-            }
             return apply;
         }
         if (mixinClassName.endsWith("LpcHandRestockNewMixin")
@@ -104,22 +97,12 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
                 || mixinClassName.endsWith("LpcNewLiquidGuiGuardMixin"))
         {
             boolean apply = quickShulkerPresent && lpcToolsNewPresent;
-            if (!apply)
-            {
-                LOGGER.warn("[LPC Quick Shulker] skipping new-API mixin {}: quickShulker={}, lpcNew={}",
-                        mixinClassName, quickShulkerPresent, lpcToolsNewPresent);
-            }
             return apply;
         }
         if (mixinClassName.endsWith("LpcContainerPacketMixin")
                 || mixinClassName.endsWith("LpcAutoShulkerScreenMixin"))
         {
             boolean apply = quickShulkerPresent && (lpcToolsOldPresent || lpcToolsNewPresent);
-            if (!apply)
-            {
-                LOGGER.warn("[LPC Quick Shulker] skipping support mixin {}: quickShulker={}, lpcOld={}, lpcNew={}",
-                        mixinClassName, quickShulkerPresent, lpcToolsOldPresent, lpcToolsNewPresent);
-            }
             return apply;
         }
         return true;

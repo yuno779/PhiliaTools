@@ -82,11 +82,6 @@ public final class LpcQuickShulkerBridge
     // 参考 Hana 打印机:客户端预测不足为据,只认服务端下发的容器包来确认 SWAP。
     // sourceAfter = 目标槽点击前的内容,targetAfter = 源槽点击前的内容(SWAP 交换)。
     private static final ConfirmedSwap confirmedSwap = new ConfirmedSwap();
-    private static boolean loggedFirstAttempt;
-    private static boolean loggedFirstTake;
-    private static boolean loggedFirstScan;
-    private static boolean loggedFirstConfirmation;
-    private static boolean loggedOpenFailure;
 
     private static boolean openMethodResolved;
     private static Method openMethod;
@@ -311,8 +306,6 @@ public final class LpcQuickShulkerBridge
                         emptyBoxSlot = pendingBoxMenuSlot;
                         emptyBoxUntil = tickCount + EMPTY_BOX_COOLDOWN;
                     }
-                    PhiliaTools.LOGGER.info("[LPC Quick Shulker] opened box has no matching slot, cooling down menu slot {} for {} ticks",
-                            pendingBoxMenuSlot, EMPTY_BOX_COOLDOWN);
                     endSession(player);
                 }
             }
@@ -340,13 +333,6 @@ public final class LpcQuickShulkerBridge
 
         if (confirmedSwap.confirmed() || localLanded)
         {
-            if (!loggedFirstConfirmation)
-            {
-                loggedFirstConfirmation = true;
-                PhiliaTools.LOGGER.info("[LPC Quick Shulker] swap landed (serverConfirmed={}, localPredicted={}, sourceMenuSlot={}, targetMenuSlot={})",
-                        confirmedSwap.confirmed(), localLanded,
-                        confirmedSwap.sourceSlot(), confirmedSwap.targetSlot());
-            }
             swapLanded = true;
         }
 
@@ -374,8 +360,6 @@ public final class LpcQuickShulkerBridge
         {
             if (sendSwapClick(player))
             {
-                PhiliaTools.LOGGER.info("[LPC Quick Shulker] swap not confirmed by server, retrying ({}/{})",
-                        swapAttempts, MAX_SWAP_ATTEMPTS);
             }
         }
     }
@@ -565,14 +549,6 @@ public final class LpcQuickShulkerBridge
         LocalPlayer player = mc.player;
         MultiPlayerGameMode gameMode = mc.gameMode;
 
-        if (!loggedFirstAttempt)
-        {
-            loggedFirstAttempt = true;
-            PhiliaTools.LOGGER.info("[LPC Quick Shulker] tryOpenFor called: enabled={}, pending={}, player={}, gameMode={}, menuIsInventory={}, carriedEmpty={}",
-                    isEnabled(), pending, player != null, gameMode != null,
-                    player != null && player.containerMenu == player.inventoryMenu,
-                    player != null && player.containerMenu.getCarried().isEmpty());
-        }
 
         if (player == null || gameMode == null || player.containerMenu != player.inventoryMenu
                 || !player.containerMenu.getCarried().isEmpty())
@@ -641,19 +617,12 @@ public final class LpcQuickShulkerBridge
 
             if (!invokeOpen(stack, menuSlot))
             {
-                if (!loggedOpenFailure)
-                {
-                    loggedOpenFailure = true;
-                    PhiliaTools.LOGGER.warn("[LPC Quick Shulker] CheckAndSend failed for matching shulker in menu slot {}, contents={}",
-                            menuSlot, contents.size());
-                }
                 continue;
             }
 
             opened = true;
             sourceSlot = found;
             pendingBoxMenuSlot = menuSlot;
-            PhiliaTools.LOGGER.info("[LPC Quick Shulker] opening shulker in inventory menu slot {}", menuSlot);
             lastAttemptTick = tickCount;
             pending = true;
             pendingSourceSlot = found;
@@ -666,12 +635,6 @@ public final class LpcQuickShulkerBridge
             break;
         }
 
-        if (!loggedFirstScan)
-        {
-            loggedFirstScan = true;
-            PhiliaTools.LOGGER.info("[LPC Quick Shulker] first inventory scan: slots={}, shulkerBoxes={}, matchingBoxes={}, opened={}, sourceSlot={}",
-                    size, scannedBoxes, matchedBoxes, opened, sourceSlot);
-        }
     }
 
     /** Called by the HandRestock.restock mixin while a Quick Shulker menu is open. */
@@ -694,12 +657,6 @@ public final class LpcQuickShulkerBridge
         LocalPlayer player = mc.player;
         MultiPlayerGameMode gameMode = mc.gameMode;
 
-        if (!loggedFirstTake)
-        {
-            loggedFirstTake = true;
-            PhiliaTools.LOGGER.info("[LPC Quick Shulker] takeFromOpenBox called: enabled={}, pending={}, menuIsInventory={}",
-                    isEnabled(), pending, player != null && player.containerMenu == player.inventoryMenu);
-        }
 
         if (player == null || gameMode == null || player.containerMenu == player.inventoryMenu)
         {
@@ -795,8 +752,6 @@ public final class LpcQuickShulkerBridge
         confirmedSwap.begin(player.containerMenu.containerId, sourceSlot, targetMenuSlot,
                 sourceStack, targetBefore);
 
-        PhiliaTools.LOGGER.info("[LPC Quick Shulker] taking {} from menu slot {} into slot {}",
-                sourceStack.getItem().getName(sourceStack).getString(), sourceSlot, button);
 
         gameMode.handleInventoryMouseClick(
                 player.containerMenu.containerId, sourceSlot, button, ClickType.SWAP, player);

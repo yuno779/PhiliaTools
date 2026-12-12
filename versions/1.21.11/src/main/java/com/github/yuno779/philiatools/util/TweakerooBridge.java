@@ -46,8 +46,6 @@ public final class TweakerooBridge
             {
                 // Different Tweakeroo version or a renamed method: degrade to
                 // plain fast mining without breaking the game.
-                PhiliaTools.LOGGER.info("[PhiliaTools] Tweakeroo tool-switch hook unavailable: {}",
-                        t.getClass().getSimpleName());
                 toggle = null;
                 getBoolean = null;
                 switchTool = null;
@@ -81,8 +79,6 @@ public final class TweakerooBridge
         catch (Throwable t)
         {
             // Never spam the log for per-tick reflection failures.
-            PhiliaTools.LOGGER.debug("[PhiliaTools] Tweakeroo trySwitchToEffectiveTool failed: {}",
-                    t.toString());
         }
     }
 

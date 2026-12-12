@@ -258,15 +258,8 @@ public final class LocalStructureGenerator
         }
         catch (Throwable t)
         {
-            com.github.yuno779.philiatools.PhiliaTools.LOGGER.warn(
-                    "[SeedFix] generation failed: {}", t.toString());
         }
 
-        if (result.isEmpty())
-        {
-            com.github.yuno779.philiatools.PhiliaTools.LOGGER.info(
-                    "[SeedFix] no structures found (dim={}, radius={})", dimension, radius);
-        }
 
         return result;
     }
