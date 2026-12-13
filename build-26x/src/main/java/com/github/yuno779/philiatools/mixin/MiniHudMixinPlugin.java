@@ -20,11 +20,15 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     private static final String QUICK_SHULKER_MOD = "quickshulker";
     private static final String MINIHUD_DATA_STORAGE = "fi.dy.masa.minihud.util.DataStorage";
     private static final String LITEMATICA_DATA_MANAGER = "fi.dy.masa.litematica.data.EntityDataManager";
+    private static final String LITEMATICA_VERIFIER = "fi.dy.masa.litematica.schematic.verifier.SchematicVerifier";
+    private static final String LITEMATICA_CHUNK_RENDERER = "fi.dy.masa.litematica.render.schematic.ChunkRendererSchematicVbo";
     private static final String QUICK_SHULKER_CLIENT = "net.kyrptonaught.quickshulker.client.ClientUtil";
     private static final String LPCTOOLS_OLD_RUNNER = "lpctools.tools.fillingAssistant.PlaceBlockTick";
     private static final String LPCTOOLS_NEW_RUNNER = "lpctools.tools.fillingAssistant.FillingAssistantRunner";
     private static boolean miniHudPresent;
     private static boolean litematicaPresent;
+    private static boolean litematicaVerifierPresent;
+    private static boolean litematicaRendererPresent;
     private static boolean quickShulkerPresent;
     private static boolean lpcToolsOldPresent;
     private static boolean lpcToolsNewPresent;
@@ -56,6 +60,8 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     {
         miniHudPresent = isPresent(MINIHUD_DATA_STORAGE);
         litematicaPresent = isPresent(LITEMATICA_DATA_MANAGER);
+        litematicaVerifierPresent = isPresent(LITEMATICA_VERIFIER);
+        litematicaRendererPresent = isPresent(LITEMATICA_CHUNK_RENDERER);
         quickShulkerPresent = FabricLoader.getInstance().isModLoaded(QUICK_SHULKER_MOD)
                 || isPresent(QUICK_SHULKER_CLIENT);
         lpcToolsOldPresent = isPresent(LPCTOOLS_OLD_RUNNER);
@@ -80,6 +86,14 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
         if (mixinClassName.endsWith("LitematicaToggleMixin"))
         {
             return litematicaPresent;
+        }
+        if (mixinClassName.endsWith("SnowLayerVerifierMixin"))
+        {
+            return litematicaVerifierPresent;
+        }
+        if (mixinClassName.endsWith("SnowLayerOverlayMixin"))
+        {
+            return litematicaRendererPresent;
         }
         if (mixinClassName.endsWith("LpcHandRestockOldMixin")
                 || mixinClassName.endsWith("LpcOldFillingAssistantMixin")

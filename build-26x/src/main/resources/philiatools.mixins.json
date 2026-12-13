@@ -49,7 +49,10 @@
     "LpcNewFillingAssistantMixin",
     "LpcNewSpawnProoferMixin",
     "LpcNewLiquidGuiGuardMixin",
-    "WorldAssistantBlockChangeMixin"
+    "WorldAssistantBlockChangeMixin",
+    "WaterWallProtectionMixin",
+    "SnowLayerVerifierMixin",
+    "SnowLayerOverlayMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -176,6 +176,21 @@ public class Configs implements IConfigHandler
         public static final ConfigBooleanHotkeyed WORLD_ASSIST =
                 toggle("worldAssistEnabled", false);
 
+        // 水墙保护：禁止在流动水中放置方块，避免破坏水墙或堵塞水道。默认关闭。
+        // 水源格不受限制，仍可正常放置。
+        public static final ConfigBooleanHotkeyed WATER_WALL_PROTECTION =
+                toggle("waterWallProtectionEnabled", false);
+
+        // 修复 TechnicalUtilities 无法验证原理图。未安装投影或 TU 时开关标红且无效。
+        public static final ConfigBooleanHotkeyed VERIFY_COMPAT =
+                new ConfigBooleanHotkeyedVerifyCompat("verifyCompatEnabled", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
+        // 投影屏蔽雪片：验证与渲染时将薄雪层当作空气。未安装投影时开关标红且无效。
+        public static final ConfigBooleanHotkeyed SNOW_LAYER_AIR =
+                new ConfigBooleanHotkeyedSnowLayerAir("snowLayerAirEnabled", false, "")
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
+
         // 世吞运维助手参数（均在「通用」页）。这些值随配置持久化，退出客户端不清空，
         // 只在玩家手动编辑或点击「同步投影选区」时改变。
         public static final ConfigBlockStateList WORLD_ASSIST_BLOCKS =
@@ -206,7 +221,8 @@ public class Configs implements IConfigHandler
                 SHOW_PLAYER_POSITIONS,
                 DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
                 REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
-                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST);
+                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST, WATER_WALL_PROTECTION, VERIFY_COMPAT,
+                SNOW_LAYER_AIR);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
@@ -217,7 +233,8 @@ public class Configs implements IConfigHandler
                 SHOW_PLAYER_POSITIONS,
                 DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
                 REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
-                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST);
+                WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST, WATER_WALL_PROTECTION, VERIFY_COMPAT,
+                SNOW_LAYER_AIR);
 
         /** 「禁用」分页：功能名标注为「禁用 XX」的开关（含改名后的禁用GUI背景）。 */
         public static final List<IConfigBase> DISABLE_OPTIONS = ImmutableList.of(
@@ -283,6 +300,9 @@ public class Configs implements IConfigHandler
             .add(Features.WORLD_ASSIST_TRENCH)
             .add(Features.WORLD_ASSIST_COLOR)
             .add(Features.WORLD_ASSIST_LINE_WIDTH)
+            .add(Features.WATER_WALL_PROTECTION)
+            .add(Features.VERIFY_COMPAT)
+            .add(Features.SNOW_LAYER_AIR)
             .build();
 
     /**
