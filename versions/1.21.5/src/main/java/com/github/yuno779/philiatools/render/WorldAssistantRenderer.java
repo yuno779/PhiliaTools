@@ -498,9 +498,14 @@ public class WorldAssistantRenderer implements IRenderer
             return;
         }
 
-        float ox = (float) camPos.x;
-        float oy = (float) camPos.y;
-        float oz = (float) camPos.z;
+        // 关键：先在 double 域算完「方块坐标 - 相机坐标」再转 float。
+        // camPos 在 3e7 量级时 float 的 ULP 已达 2 格，先把 camPos 强转 float 会
+        // 丢失小数部分（实测 camPos.x=29999352.158 → 29999352.0，误差 0.158 格，
+        // 且随移动跳变），导致线框偏移方向随视角变化。区块原点本身是整数、可精确
+        // 转 float，因此用 double 做减法、float 承载结果即可消除该误差。
+        double ox = camPos.x;
+        double oy = camPos.y;
+        double oz = camPos.z;
 
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
 
@@ -525,7 +530,12 @@ public class WorldAssistantRenderer implements IRenderer
             // 平移 = 区块原点 - 相机位置；顶点是区块内局部坐标(0~15)，
             // 二者相加 = 相机相对坐标，与 XRay 的 matrix4fStack.translate(...) 完全一致。
             modelView.pushMatrix();
-            modelView.translate((cx << 4) - ox, -oy, (cz << 4) - oz);
+            // double 减法后再转 float：结果已是相机相对的小坐标（几十格内），
+            // float 在此范围精度充足，不会再丢失小数。
+            modelView.translate(
+                    (float) ((cx << 4) - ox),
+                    (float) -oy,
+                    (float) ((cz << 4) - oz));
 
             try
             {
