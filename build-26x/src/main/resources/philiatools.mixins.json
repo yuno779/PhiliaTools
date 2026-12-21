@@ -50,6 +50,7 @@
     "LpcNewSpawnProoferMixin",
     "LpcNewLiquidGuiGuardMixin",
     "WorldAssistantBlockChangeMixin",
+    "WorldAssistantFinalPassMixin",
     "WaterWallProtectionMixin",
     "SnowLayerVerifierMixin",
     "SnowLayerOverlayMixin"

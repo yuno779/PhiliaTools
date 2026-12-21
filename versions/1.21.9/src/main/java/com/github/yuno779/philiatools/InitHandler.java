@@ -27,6 +27,8 @@ public class InitHandler implements IInitializationHandler
 
         InputEventHandler.getKeybindManager().registerKeybindProvider(InputHandler.INSTANCE);
         RenderEventHandler.getInstance().registerGameOverlayRenderer(new HudRenderer());
+        // 线框模式走 world-last（穿墙无深度）。方块模式改由 WorldAssistantFinalPassMixin
+        // 注入主渲染透明几何之前触发：墙已写深度挡框、水未绘制不挡框，无额外开销。
         RenderEventHandler.getInstance().registerWorldLastRenderer(new WorldAssistantRenderer());
         TickHandler.getInstance().registerClientTickHandler(new ClientTicks());
 

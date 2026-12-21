@@ -286,6 +286,54 @@ public class WorldAssistantRenderer implements IRenderer
         }
     }
 
+    /** 当前帧的渲染参数，由 {@link #prepareFrame()} 计算，绘制阶段只读。 */
+    private static final class RenderData
+    {
+        final ClientLevel level;
+        final WorldAssistMode mode;
+        final Color4f color;
+        final float lineWidth;
+        final Vec3 camPos;
+
+        RenderData(ClientLevel level, WorldAssistMode mode, Color4f color,
+                   float lineWidth, Vec3 camPos)
+        {
+            this.level = level;
+            this.mode = mode;
+            this.color = color;
+            this.lineWidth = lineWidth;
+            this.camPos = camPos;
+        }
+    }
+
+    /** 轻量读取当前模式，用于决定本帧由哪个回调负责扫描与绘制。 */
+    private static WorldAssistMode currentMode()
+    {
+        return (WorldAssistMode) Configs.Features.WORLD_ASSIST_MODE.getOptionListValue();
+    }
+
+    /**
+     * 方块模式绘制入口，由 {@code WorldAssistantFinalPassMixin} 在主渲染
+     * 透明几何（水/玻璃）渲染之前调用。此时墙的深度已写入（挡框）、水未绘制（不挡框），
+     * 仍处主渲染执行期、绘制落 main target，无额外开销。由 mixin 静态转发调用。
+     */
+    public static void onRenderWorldFinal()
+    {
+        WorldAssistantRenderer inst = activeInstance;
+        if (inst == null || !currentMode().isBlock())
+        {
+            return;
+        }
+        RenderData data = inst.prepareFrame();
+        if (data == null)
+        {
+            return;
+        }
+        inst.drawTexturedMarkers(data.level, data.camPos);
+        inst.drawOutlines(data.color, data.lineWidth, data.camPos, data.mode);
+    }
+
+    /** 线框模式：保持穿墙无深度，仍在 world-last 绘制，时机未改动。 */
     @Override
 //#if MC>=260300
     public void onRenderWorldLast(RenderTarget target,
@@ -301,17 +349,34 @@ public class WorldAssistantRenderer implements IRenderer
 //$$                               org.joml.Vector4f fogColor, ProfilerFiller profiler)
 //#endif
     {
+        if (!currentMode().isWireframe())
+        {
+            return;
+        }
+        RenderData data = prepareFrame();
+        if (data == null)
+        {
+            return;
+        }
+        drawOutlines(data.color, data.lineWidth, data.camPos, data.mode);
+    }
+
+    /**
+     * 解析配置、更新区块扫描与缓存，产出本帧渲染参数，不执行任何绘制。
+     */
+    private RenderData prepareFrame()
+    {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
 
         if (level == null || mc.player == null)
         {
-            return;
+            return null;
         }
         if (!Configs.Features.WORLD_ASSIST.getBooleanValue())
         {
             clearAll();
-            return;
+            return null;
         }
 
         WorldAssistantRange range = WorldAssistantRange.parse(
@@ -319,7 +384,7 @@ public class WorldAssistantRenderer implements IRenderer
         if (!range.valid)
         {
             clearAll();
-            return;
+            return null;
         }
 
         boolean fluids = Configs.Features.WORLD_ASSIST_FLUIDS.getBooleanValue();
@@ -340,7 +405,7 @@ public class WorldAssistantRenderer implements IRenderer
         if (selected.isEmpty() && !fluids)
         {
             clearAll();
-            return;
+            return null;
         }
 
         this.activeRange = range;
@@ -379,14 +444,7 @@ public class WorldAssistantRenderer implements IRenderer
         }
         scanBudgetFrame(level, range, fluids, trench, selected, mode);
 
-        Vec3 camPos = RenderUtils.camPos();
-        // 方块模式：顶部标记用原版渲染画实心带材质的小方块（先画，写入深度）；
-        // 随后 drawOutlines 再把绿框叠加到方块本体与顶部标记表面。
-        if (mode.isBlock())
-        {
-            drawTexturedMarkers(level, camPos);
-        }
-        drawOutlines(color, lineWidth, camPos, mode);
+        return new RenderData(level, mode, color, lineWidth, RenderUtils.camPos());
     }
 
     /** 清空所有缓存与扫描状态，释放 GPU 缓冲。 */
@@ -832,6 +890,9 @@ public class WorldAssistantRenderer implements IRenderer
                 // 框面严格贴在方块表面（不做几何外扩），共面闪烁交给管线的 depthBias 处理。
                 float frame = BLOCK_FRAME_RATIO;
                 float markerHalf = MARKER_SIZE_RATIO * 0.5F;
+                // 顶部小方块边长只有本体的 MARKER_SIZE_RATIO(0.5) 倍，沿用本体框宽会
+                // 因绝对宽度相同而在小方块上占比翻倍、视觉更粗；按边长同比缩小。
+                float markerFrame = frame * MARKER_SIZE_RATIO;
 
                 for (BlockPos pos : cache.hits)
                 {
@@ -849,7 +910,7 @@ public class WorldAssistantRenderer implements IRenderer
                     float my = y0 + MARKER_HEIGHT_BLOCKS;
                     float mz = z0 + 0.5F;
                     addRotatedMarker(builder, mx, my, mz, markerHalf,
-                                     frame, BLOCK_FRAME_COLOR);
+                                     markerFrame, BLOCK_FRAME_COLOR);
                 }
             }
             else
