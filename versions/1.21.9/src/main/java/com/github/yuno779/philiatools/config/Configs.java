@@ -192,6 +192,9 @@ public class Configs implements IConfigHandler
 
         // 世吞运维助手参数（均在「通用」页）。这些值随配置持久化，退出客户端不清空，
         // 只在玩家手动编辑或点击「同步投影选区」时改变。
+        // 模式选择：线框模式 / 方块模式，共用同一套命中筛选逻辑，只改变绘制表现。
+        public static final ConfigOptionList WORLD_ASSIST_MODE = new ConfigOptionList(
+                "worldAssistMode", WorldAssistMode.WIREFRAME).apply(Reference.CONFIG_PREFIX_GENERIC);
         public static final ConfigBlockStateList WORLD_ASSIST_BLOCKS =
                 new ConfigBlockStateList("worldAssistBlocks", ImmutableList.of())
                         .apply(Reference.CONFIG_PREFIX_GENERIC);
@@ -266,6 +269,7 @@ public class Configs implements IConfigHandler
             .add(Features.QUICK_MINE_MULTIPLIER)
             .add(Features.SHOW_ENABLED_FEATURES_FILTER)
             .add(Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE)
+            .add(Features.WORLD_ASSIST_MODE)
             .add(Features.WORLD_ASSIST_BLOCKS)
             .add(Features.WORLD_ASSIST_FLUIDS)
             .add(Features.WORLD_ASSIST_RANGE)
@@ -293,6 +297,7 @@ public class Configs implements IConfigHandler
             .add(Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE)
             .add(Features.LITEMATICA_SYNC_INTENT)
             .add(Features.MINIHUD_TYPES_INITIALIZED)
+            .add(Features.WORLD_ASSIST_MODE)
             .add(Features.WORLD_ASSIST_BLOCKS)
             .add(Features.WORLD_ASSIST_FLUIDS)
             .add(Features.WORLD_ASSIST_RANGE)

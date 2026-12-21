@@ -11,12 +11,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import com.github.yuno779.philiatools.config.Configs;
+import com.github.yuno779.philiatools.config.WorldAssistMode;
 import com.github.yuno779.philiatools.util.WorldAssistantRange;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 
 import fi.dy.masa.malilib.MaLiLib;
 import fi.dy.masa.malilib.interfaces.IRenderer;
@@ -26,7 +29,10 @@ import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.data.Color4f;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -70,9 +76,52 @@ public class WorldAssistantRenderer implements IRenderer
     /** 线框渲染名称。 */
     private static final Supplier<String> RENDER_NAME = () -> "philiatools_world_assist";
 
-    /** 无深度、无剔除线框管线（穿墙），与 MaLiLib 官方 renderBlockOutline(renderThrough=true) 相同。 */
+    /**
+     * 线框模式的面片管线（穿墙、无深度、无剔除）。粗细可调的棱必须用四边形面片绘制：
+     * 现代 OpenGL 核心配置把 glLineWidth 锁死为 1 像素，MaLiLib 线段 shader 中的
+     * LineWidth 只作用于 gl_PointSize（圆点），对线段无效，所以 GL_LINES 的粗细滑块
+     * 一直是摆设。改用面片后棱宽由顶点实际几何决定，滑块才真正生效。
+     */
     private static final RenderPipeline OUTLINE_PIPELINE =
-            MaLiLibPipelines.DEBUG_LINES_MASA_SIMPLE_NO_DEPTH_NO_CULL;
+            MaLiLibPipelines.POSITION_COLOR_MASA_NO_DEPTH_NO_CULL;
+
+    /**
+     * 方块模式用的实心面管线（受地形深度遮挡、无剔除，不做透视）。绿框与顶部小方块都以带色
+     * 四边面写入，与线框管线共用同一套「局部顶点 + ModelView 平移」的精度方案。
+     *
+     * <p>必须用带多边形深度偏移（polygon offset）的变体：绿框与顶部标记都紧贴方块/标记表面，
+     * 若用普通 LEQUAL，远距离深度精度不足时两者深度交替通过测试，表现为边缘锯齿和半透明
+     * 破洞（z-fighting）。OFFSET_1 的 depthBias(-0.3,-0.6) 会随深度缓冲精度自适应缩放，把
+     * 框面稳定压到表面之前，彻底消除闪烁；同时它关闭剔除（六面绕序无需统一）、关闭深度
+     * 写入（不污染后续原版渲染），仍是 LEQUAL 遮挡，符合非透视要求。
+     */
+    private static final RenderPipeline BLOCK_FACE_PIPELINE =
+            MaLiLibPipelines.POSITION_COLOR_MASA_LEQUAL_DEPTH_OFFSET_1;
+
+    /** 方块模式的绿框颜色：与挖掘助手材质黑曜石外框一致的纯绿。 */
+    private static final Color4f BLOCK_FRAME_COLOR = new Color4f(0.0F, 1.0F, 0.0F, 1.0F);
+
+    /**
+     * 材质纹理的像素基准：16 像素。线框粗细选项的数值按 16 像素纹理解释，
+     * 即数值 2 对应 2/16 = 0.125 的边宽比例。仅线框模式使用。
+     */
+    private static final float TEXTURE_PIXEL_BASE = 16.0F;
+
+    /**
+     * 方块模式绿框宽度，取挖掘助手材质 16 像素纹理里 2 像素绿边的比例（2/16）。
+     * 这是最初版本的实现形式：绿框宽度固定，不随线框粗细选项变化。
+     */
+    private static final float BLOCK_FRAME_RATIO = 2.0F / 16.0F;
+
+    /** 绕 X 轴旋转 45° 的正余弦（顶部斜置小方块与材质包模型一致）。 */
+    private static final float MARKER_COS45 = 0.70710678F;
+    private static final float MARKER_SIN45 = 0.70710678F;
+
+    /** 顶部小方块的边长，单位为方块边长的比例。材质模型元素为 4~12（8/16 = 0.5）。 */
+    private static final float MARKER_SIZE_RATIO = 8.0F / 16.0F;
+
+    /** 顶部小方块中心相对命中方块底部的高度（格）。材质模型旋转后中心落在 y≈6.5 格。 */
+    private static final float MARKER_HEIGHT_BLOCKS = 6.5F;
 
     /** 每帧用于扫描区块的时间预算（纳秒）。 */
     private static final long SCAN_BUDGET_NANOS = 3_000_000L;
@@ -90,6 +139,8 @@ public class WorldAssistantRenderer implements IRenderer
     private static final class ChunkCache
     {
         final RenderContext ctx;
+        /** 该缓存创建时绑定的绘制管线；与模式一一对应，切换模式会整体重建。 */
+        final RenderPipeline pipeline;
         final Set<BlockPos> hits = new HashSet<>();
         boolean dirty = true;
         boolean uploaded = false;
@@ -100,9 +151,10 @@ public class WorldAssistantRenderer implements IRenderer
          */
         final WeakReference<LevelChunk> sourceChunk;
 
-        ChunkCache(LevelChunk source)
+        ChunkCache(LevelChunk source, RenderPipeline pipeline)
         {
-            this.ctx = new RenderContext(RENDER_NAME, OUTLINE_PIPELINE);
+            this.pipeline = pipeline;
+            this.ctx = new RenderContext(RENDER_NAME, pipeline);
             this.sourceChunk = new WeakReference<>(source);
         }
 
@@ -146,6 +198,12 @@ public class WorldAssistantRenderer implements IRenderer
     private boolean activeFluids;
     private boolean activeTrench;
     private Set<Block> activeSelected = new HashSet<>();
+
+    /** 管线按模式选取，供重建缓存时传入。 */
+    private static RenderPipeline pipelineFor(WorldAssistMode mode)
+    {
+        return mode.isBlock() ? BLOCK_FACE_PIPELINE : OUTLINE_PIPELINE;
+    }
 
     public WorldAssistantRenderer()
     {
@@ -228,6 +286,7 @@ public class WorldAssistantRenderer implements IRenderer
 
         boolean fluids = Configs.Features.WORLD_ASSIST_FLUIDS.getBooleanValue();
         boolean trench = Configs.Features.WORLD_ASSIST_TRENCH.getBooleanValue();
+        WorldAssistMode mode = (WorldAssistMode) Configs.Features.WORLD_ASSIST_MODE.getOptionListValue();
         // 穿墙高亮线框必须始终可见：强制不透明 alpha，避免配置中的 alpha=0
         // （例如被颜色选择器保存成 "#00RRGGBB" 8 位 ARGB）导致线框完全透明而看不见。
         Color4f configured = Configs.Features.WORLD_ASSIST_COLOR.getColor();
@@ -251,7 +310,7 @@ public class WorldAssistantRenderer implements IRenderer
         this.activeTrench = trench;
         this.activeSelected = selected;
 
-        String configKey = buildConfigKey(range, fluids, trench, blockList);
+        String configKey = buildConfigKey(range, fluids, trench, blockList, mode, lineWidth);
         if (level != this.lastLevel || !configKey.equals(this.lastConfigKey))
         {
             clearAll();
@@ -268,7 +327,7 @@ public class WorldAssistantRenderer implements IRenderer
             cleanupUnloaded(level);
             // 跟随清理周期检测区块实例替换（Bobby 假区块 ↔ 真实区块），
             // 避免每帧遍历全部缓存带来的开销；玩家回来后最多半秒即可同步。
-            reconcileChangedChunks(level, range, fluids, trench, selected);
+            reconcileChangedChunks(level, range, fluids, trench, selected, mode);
             this.lastCleanupMs = now;
         }
 
@@ -280,10 +339,16 @@ public class WorldAssistantRenderer implements IRenderer
             rebuildQueue(pcx, pcz);
             this.lastRebuildMs = now;
         }
-        scanBudgetFrame(level, range, fluids, trench, selected);
+        scanBudgetFrame(level, range, fluids, trench, selected, mode);
 
         Vec3 camPos = RenderUtils.camPos();
-        drawOutlines(color, lineWidth, camPos);
+        // 方块模式：顶部标记用原版渲染画实心带材质的小方块（先画，写入深度）；
+        // 随后 drawOutlines 再把绿框叠加到方块本体与顶部标记表面。
+        if (mode.isBlock())
+        {
+            drawTexturedMarkers(level, camPos);
+        }
+        drawOutlines(color, lineWidth, camPos, mode);
     }
 
     /** 清空所有缓存与扫描状态，释放 GPU 缓冲。 */
@@ -401,7 +466,8 @@ public class WorldAssistantRenderer implements IRenderer
      * 一旦发现不同就丢弃旧 VBO、立即按当前实例重扫，使框同步到最新状态。
      */
     private void reconcileChangedChunks(ClientLevel level, WorldAssistantRange range,
-                                        boolean fluids, boolean trench, Set<Block> selected)
+                                        boolean fluids, boolean trench, Set<Block> selected,
+                                        WorldAssistMode mode)
     {
         if (this.chunkCaches.isEmpty())
         {
@@ -442,7 +508,7 @@ public class WorldAssistantRenderer implements IRenderer
             // 后续的 rebuildQueue 会在它重新加载时再次扫描。
             if (chunk != null && !chunk.isEmpty())
             {
-                ChunkCache fresh = new ChunkCache(chunk);
+                ChunkCache fresh = new ChunkCache(chunk, pipelineFor(mode));
                 fresh.hits.addAll(scanChunk(chunk, cx, cz, range, fluids, trench, selected));
                 this.chunkCaches.put(key, fresh);
             }
@@ -451,7 +517,7 @@ public class WorldAssistantRenderer implements IRenderer
 
     /** 在时间预算内扫描队列里的一小批区块。 */
     private void scanBudgetFrame(ClientLevel level, WorldAssistantRange range, boolean fluids,
-                                 boolean trench, Set<Block> selected)
+                                 boolean trench, Set<Block> selected, WorldAssistMode mode)
     {
         long deadline = System.nanoTime() + SCAN_BUDGET_NANOS;
         while (this.scanIndex < this.scanQueue.size() && System.nanoTime() < deadline)
@@ -470,11 +536,71 @@ public class WorldAssistantRenderer implements IRenderer
                 continue;
             }
             Set<BlockPos> hits = scanChunk(chunk, cx, cz, range, fluids, trench, selected);
-            ChunkCache cache = new ChunkCache(chunk);
+            ChunkCache cache = new ChunkCache(chunk, pipelineFor(mode));
             cache.hits.addAll(hits);
             cache.dirty = true;
             this.chunkCaches.put(key, cache);
         }
+    }
+
+    /**
+     * 方块模式：为顶部标记绘制「实心、带方块原本材质」的小方块。
+     *
+     * <p>直接走游戏原版的方块渲染管线 {@code BlockRenderDispatcher.renderSingleBlock}，
+     * 因此贴图、方块颜色、光照贴图、光影模组等都自动生效，正是材质包 highlight_cube 模型里
+     * 那个斜置小方块的效果；不手动采样贴图、不改任何贴图图片。几何与材质包一致：中心在方块
+     * 上方约 6.5 格、边长 0.5 格、绕 X 轴旋转 45°。外圈绿框仍由 {@link #drawOutlines} 叠加。
+     *
+     * <p>每帧即时渲染（不进持久 VBO），因为原版方块渲染需要动态的光照/材质状态；命中数量
+     * 受扫描范围限制。
+     */
+    private void drawTexturedMarkers(ClientLevel level, Vec3 camPos)
+    {
+        if (this.chunkCaches.isEmpty())
+        {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        PoseStack pose = new PoseStack();
+        int light = LightTexture.pack(15, 15);
+        int overlay = OverlayTexture.NO_OVERLAY;
+        double ox = camPos.x;
+        double oy = camPos.y;
+        double oz = camPos.z;
+        float half = MARKER_SIZE_RATIO * 0.5F;
+
+        for (ChunkCache cache : this.chunkCaches.values())
+        {
+            if (!cache.uploaded)
+            {
+                continue;
+            }
+            for (BlockPos pos : cache.hits)
+            {
+                BlockState state = level.getBlockState(pos);
+                if (state.isAir())
+                {
+                    continue;
+                }
+
+                pose.pushPose();
+                // 相机相对坐标：先在 double 域减去 camPos 再转 float，规避大坐标精度损失。
+                pose.translate(
+                        (float) (pos.getX() - ox) + 0.5F,
+                        (float) (pos.getY() - oy) + MARKER_HEIGHT_BLOCKS,
+                        (float) (pos.getZ() - oz) + 0.5F);
+                pose.mulPose(Axis.XP.rotationDegrees(45.0F));
+                pose.scale(MARKER_SIZE_RATIO, MARKER_SIZE_RATIO, MARKER_SIZE_RATIO);
+                pose.translate(-0.5F, -0.5F, -0.5F);
+                mc.getBlockRenderer().renderSingleBlock(state, pose, bufferSource, light, overlay);
+                pose.popPose();
+            }
+        }
+
+        // 把排队的方块顶点一次性提交绘制。
+        bufferSource.endBatch();
     }
 
     /**
@@ -489,7 +615,7 @@ public class WorldAssistantRenderer implements IRenderer
      *
      * <p>每帧只做「push/translate + drawPost + pop」，不重建任何未变化区块的顶点。
      */
-    private void drawOutlines(Color4f color, float lineWidth, Vec3 camPos)
+    private void drawOutlines(Color4f color, float lineWidth, Vec3 camPos, WorldAssistMode mode)
     {
         if (this.chunkCaches.isEmpty())
         {
@@ -513,7 +639,7 @@ public class WorldAssistantRenderer implements IRenderer
 
             if (cache.dirty)
             {
-                rebuildChunkVbo(cache, color, lineWidth);
+                rebuildChunkVbo(cache, color, lineWidth, mode);
                 cache.dirty = false;
             }
             if (!cache.uploaded)
@@ -554,10 +680,12 @@ public class WorldAssistantRenderer implements IRenderer
 
     /**
      * 重建单个区块的持久 VBO：顶点写成区块内局部坐标。
-     * 复用 MaLiLib 的 12 边线框写入方法，传入「假 camPos = 区块原点」，
-     * 使 pos - camPos 恰好等于区块内局部坐标，避免自己重写边顶点生成。
+     * 两种模式都用面片（四边形）绘制，粗细由顶点几何直接决定，滑块才真正生效——
+     * GL_LINES 在现代 OpenGL 下线宽被锁死为 1 像素，MaLiLib 的线段 shader 也只把
+     * LineWidth 当作点大小，对线段无效。
      */
-    private void rebuildChunkVbo(ChunkCache cache, Color4f color, float lineWidth)
+    private void rebuildChunkVbo(ChunkCache cache, Color4f color, float lineWidth,
+                                 WorldAssistMode mode)
     {
         if (cache.hits.isEmpty())
         {
@@ -572,15 +700,51 @@ public class WorldAssistantRenderer implements IRenderer
         BlockPos first = cache.hits.iterator().next();
         int originX = (first.getX() >> 4) << 4;
         int originZ = (first.getZ() >> 4) << 4;
-        Vec3 origin = new Vec3(originX, 0.0, originZ);
 
         try
         {
-            BufferBuilder builder = cache.ctx.start(RENDER_NAME, OUTLINE_PIPELINE);
-            for (BlockPos pos : cache.hits)
+            BufferBuilder builder = cache.ctx.start(RENDER_NAME, cache.pipeline);
+            if (mode.isBlock())
             {
-                RenderUtils.drawBlockBoundingBoxOutlinesBatchedLines(
-                        pos, origin, color, 0.0, lineWidth, builder);
+                // 方块模式：绿边宽度固定为材质里 2/16 的绿边比例，与最初版本一致，
+                // 不受线框粗细选项影响。每个命中方块六个面画回字形绿框，中间镂空透出
+                // 方块原本的材质；顶部再画一个绕 X 轴旋转 45° 的镂空绿框小方块。
+                // 框面严格贴在方块表面（不做几何外扩），共面闪烁交给管线的 depthBias 处理。
+                float frame = BLOCK_FRAME_RATIO;
+                float markerHalf = MARKER_SIZE_RATIO * 0.5F;
+
+                for (BlockPos pos : cache.hits)
+                {
+                    float x0 = pos.getX() - originX;
+                    float y0 = pos.getY();
+                    float z0 = pos.getZ() - originZ;
+
+                    addBoxFrame(builder, x0, y0, z0,
+                                x0 + 1.0F, y0 + 1.0F, z0 + 1.0F,
+                                frame, BLOCK_FRAME_COLOR);
+
+                    // 顶部标记：中心在方块上方约 6.5 格，边长 0.5 格，绕 X 轴旋转 45°，
+                    // 与材质包里的斜置小方块一致。
+                    float mx = x0 + 0.5F;
+                    float my = y0 + MARKER_HEIGHT_BLOCKS;
+                    float mz = z0 + 0.5F;
+                    addRotatedMarker(builder, mx, my, mz, markerHalf,
+                                     frame, BLOCK_FRAME_COLOR);
+                }
+            }
+            else
+            {
+                // 线框模式：12 条棱用面片画成有厚度的方杆，宽度 = 滑块数值 / 16（格）。
+                // 每条棱画两个互相垂直的面片组成十字截面，任意视角下都能看到厚度。
+                float half = lineWidth / TEXTURE_PIXEL_BASE * 0.5F;
+                for (BlockPos pos : cache.hits)
+                {
+                    float x0 = pos.getX() - originX;
+                    float y0 = pos.getY();
+                    float z0 = pos.getZ() - originZ;
+                    addBoxEdges(builder, x0, y0, z0,
+                                x0 + 1.0F, y0 + 1.0F, z0 + 1.0F, half, color);
+                }
             }
             cache.ctx.upload();
             cache.uploaded = true;
@@ -591,6 +755,246 @@ public class WorldAssistantRenderer implements IRenderer
             MaLiLib.LOGGER.error("PhiliaTools outline upload failed: {}",
                     e.getLocalizedMessage());
         }
+    }
+
+    /** 写入一个带色顶点。法向轴由 axisN 指定：0=X、1=Y、2=Z，u/v 为面内两轴。 */
+    private static void faceVertex(BufferBuilder builder, Color4f color, int axisN,
+                                   float n, float u, float v)
+    {
+        if (axisN == 0)
+        {
+            builder.addVertex(n, u, v).setColor(color.r, color.g, color.b, color.a);
+        }
+        else if (axisN == 1)
+        {
+            builder.addVertex(u, n, v).setColor(color.r, color.g, color.b, color.a);
+        }
+        else
+        {
+            builder.addVertex(u, v, n).setColor(color.r, color.g, color.b, color.a);
+        }
+    }
+
+    /** 在某一面上写入一个四边形，四点以面内 (u,v) 给出。 */
+    private static void faceQuad(BufferBuilder builder, Color4f color, int axisN, float n,
+                                 float ua, float va, float ub, float vb,
+                                 float uc, float vc, float ud, float vd)
+    {
+        faceVertex(builder, color, axisN, n, ua, va);
+        faceVertex(builder, color, axisN, n, ub, vb);
+        faceVertex(builder, color, axisN, n, uc, vc);
+        faceVertex(builder, color, axisN, n, ud, vd);
+    }
+
+    /**
+     * 在指定面上画一个「回」字形边框：外框 [u0,u1]×[v0,v1]，四边各留宽 w 的带，中间镂空。
+     * 顶点绕序对无剔除管线无影响，只要四点构成矩形即可。
+     */
+    private static void addFaceFrame(BufferBuilder builder, Color4f color, int axisN, float n,
+                                     float u0, float v0, float u1, float v1, float w)
+    {
+        float uw0 = u0 + w;
+        float uw1 = u1 - w;
+        float vw0 = v0 + w;
+        float vw1 = v1 - w;
+
+        faceQuad(builder, color, axisN, n, u0, v0, u1, v0, u1, vw0, u0, vw0);
+        faceQuad(builder, color, axisN, n, u0, vw1, u1, vw1, u1, v1, u0, v1);
+        faceQuad(builder, color, axisN, n, u0, vw0, uw0, vw0, uw0, vw1, u0, vw1);
+        faceQuad(builder, color, axisN, n, uw1, vw0, u1, vw0, u1, vw1, uw1, vw1);
+    }
+
+    /** 给一个轴对齐盒子的六个面都画回字形绿框。坐标均为区块内局部坐标。 */
+    private static void addBoxFrame(BufferBuilder builder,
+                                    float x0, float y0, float z0,
+                                    float x1, float y1, float z1,
+                                    float w, Color4f color)
+    {
+        // 顶/底面：面内轴 u=X, v=Z
+        addFaceFrame(builder, color, 1, y1, x0, z0, x1, z1, w);
+        addFaceFrame(builder, color, 1, y0, x0, z0, x1, z1, w);
+        // 东/西面：面内轴 u=Y, v=Z
+        addFaceFrame(builder, color, 0, x0, y0, z0, y1, z1, w);
+        addFaceFrame(builder, color, 0, x1, y0, z0, y1, z1, w);
+        // 南/北面：面内轴 u=X, v=Y
+        addFaceFrame(builder, color, 2, z0, x0, y0, x1, y1, w);
+        addFaceFrame(builder, color, 2, z1, x0, y0, x1, y1, w);
+    }
+
+    /** 用四个三维顶点写入一个带色四边形（顺序即为绕序）。 */
+    private static void addQuad(BufferBuilder builder, Color4f color,
+                                float ax, float ay, float az,
+                                float bx, float by, float bz,
+                                float cx, float cy, float cz,
+                                float dx, float dy, float dz)
+    {
+        builder.addVertex(ax, ay, az).setColor(color.r, color.g, color.b, color.a);
+        builder.addVertex(bx, by, bz).setColor(color.r, color.g, color.b, color.a);
+        builder.addVertex(cx, cy, cz).setColor(color.r, color.g, color.b, color.a);
+        builder.addVertex(dx, dy, dz).setColor(color.r, color.g, color.b, color.a);
+    }
+
+    /**
+     * 用面片画轴对齐盒子的 12 条棱，形成可调粗细的线框。
+     * 每条棱由两个互相垂直的面片组成十字截面，任意视角都能看到厚度。
+     * half 为棱的半宽（格）。
+     */
+    private static void addBoxEdges(BufferBuilder builder,
+                                    float x0, float y0, float z0,
+                                    float x1, float y1, float z1,
+                                    float half, Color4f color)
+    {
+        // 沿 X 的四条棱：x 变化，y/z 取上下界
+        for (int sy = 0; sy < 2; sy++)
+        {
+            float cy = sy == 0 ? y0 : y1;
+            for (int sz = 0; sz < 2; sz++)
+            {
+                float cz = sz == 0 ? z0 : z1;
+                // 面片1：XY 平面（沿 X 延展，宽度在 Y）
+                addQuad(builder, color,
+                        x0, cy - half, cz, x1, cy - half, cz,
+                        x1, cy + half, cz, x0, cy + half, cz);
+                // 面片2：XZ 平面（沿 X 延展，宽度在 Z）
+                addQuad(builder, color,
+                        x0, cy, cz - half, x1, cy, cz - half,
+                        x1, cy, cz + half, x0, cy, cz + half);
+            }
+        }
+
+        // 沿 Y 的四条棱
+        for (int sx = 0; sx < 2; sx++)
+        {
+            float cx = sx == 0 ? x0 : x1;
+            for (int sz = 0; sz < 2; sz++)
+            {
+                float cz = sz == 0 ? z0 : z1;
+                // 面片1：XY 平面（沿 Y 延展，宽度在 X）
+                addQuad(builder, color,
+                        cx - half, y0, cz, cx - half, y1, cz,
+                        cx + half, y1, cz, cx + half, y0, cz);
+                // 面片2：YZ 平面（沿 Y 延展，宽度在 Z）
+                addQuad(builder, color,
+                        cx, y0, cz - half, cx, y1, cz - half,
+                        cx, y1, cz + half, cx, y0, cz + half);
+            }
+        }
+
+        // 沿 Z 的四条棱
+        for (int sx = 0; sx < 2; sx++)
+        {
+            float cx = sx == 0 ? x0 : x1;
+            for (int sy = 0; sy < 2; sy++)
+            {
+                float cy = sy == 0 ? y0 : y1;
+                // 面片1：XZ 平面（沿 Z 延展，宽度在 X）
+                addQuad(builder, color,
+                        cx - half, cy, z0, cx - half, cy, z1,
+                        cx + half, cy, z1, cx + half, cy, z0);
+                // 面片2：YZ 平面（沿 Z 延展，宽度在 Y）
+                addQuad(builder, color,
+                        cx, cy - half, z0, cx, cy - half, z1,
+                        cx, cy + half, z1, cx, cy + half, z0);
+            }
+        }
+    }
+
+    /**
+     * 顶部标记：绕 X 轴旋转 45° 的镂空绿框小方块，几何与挖掘助手材质包一致。
+     * 中心 (cx,cy,cz)，半边长 half，绿边宽 frame。中间镂空，透出原本材质。
+     */
+    private static void addRotatedMarker(BufferBuilder builder,
+                                         float cx, float cy, float cz,
+                                         float half, float frame, Color4f color)
+    {
+        // 45° 旋转：y' = y·cos - z·sin, z' = y·sin + z·cos（绕中心）
+        // 立方体 8 个角点（未旋转的局部坐标 ±half），旋转后相对中心的偏移
+        float[][] corner = new float[8][3];
+        int idx = 0;
+        for (int sx = 0; sx < 2; sx++)
+        {
+            float lx = (sx == 0 ? -half : half);
+            for (int sy = 0; sy < 2; sy++)
+            {
+                float ly = (sy == 0 ? -half : half);
+                for (int sz = 0; sz < 2; sz++)
+                {
+                    float lz = (sz == 0 ? -half : half);
+                    corner[idx][0] = cx + lx;
+                    corner[idx][1] = cy + ly * MARKER_COS45 - lz * MARKER_SIN45;
+                    corner[idx][2] = cz + ly * MARKER_SIN45 + lz * MARKER_COS45;
+                    idx++;
+                }
+            }
+        }
+
+        // 立方体六个面的角点索引（按 sx,sy,sz ∈ {0,1} 编址：i = sx*4+sy*2+sz）
+        // 每个面都用「回字形」四边框：由外框四点向内缩 frame 得到内框四点，画四条带。
+        addRotatedFaceFrame(builder, color, corner, 4, 6, 7, 5, frame, 0); // +X
+        addRotatedFaceFrame(builder, color, corner, 0, 1, 3, 2, frame, 0); // -X
+        addRotatedFaceFrame(builder, color, corner, 2, 3, 7, 6, frame, 1); // +Y
+        addRotatedFaceFrame(builder, color, corner, 0, 4, 5, 1, frame, 1); // -Y
+        addRotatedFaceFrame(builder, color, corner, 1, 5, 7, 3, frame, 2); // +Z
+        addRotatedFaceFrame(builder, color, corner, 0, 2, 6, 4, frame, 2); // -Z
+    }
+
+    /**
+     * 在一个旋转后的四边形面上画回字形边框。四点按绕序给出，axis 仅用于调试标注，
+     * 顶点坐标已含旋转，直接写入即可。中间镂空透出原本材质。
+     */
+    private static void addRotatedFaceFrame(BufferBuilder builder, Color4f color,
+                                            float[][] c, int i0, int i1, int i2, int i3,
+                                            float frame, int axis)
+    {
+        float[] p0 = c[i0], p1 = c[i1], p2 = c[i2], p3 = c[i3];
+        // 面中心
+        float ccx = (p0[0] + p1[0] + p2[0] + p3[0]) * 0.25F;
+        float ccy = (p0[1] + p1[1] + p2[1] + p3[1]) * 0.25F;
+        float ccz = (p0[2] + p1[2] + p2[2] + p3[2]) * 0.25F;
+        // 内框四点 = 外框点向中心按 frame / half 的比例收缩
+        // 面边长 = 2*half，单边内缩 frame → 内框缩放系数 = (half - frame)/half
+        // 但这里 frame 是相对整个方块边长(1格)的比例，标记自身边长是 markerSize，
+        // 调用方已按标记边长换算，这里用传入的 frame 占 half 的比例推导。
+        float shrink = innerShrink(frame, p0, p1, p2, p3);
+        float q0x = ccx + (p0[0] - ccx) * shrink;
+        float q0y = ccy + (p0[1] - ccy) * shrink;
+        float q0z = ccz + (p0[2] - ccz) * shrink;
+        float q1x = ccx + (p1[0] - ccx) * shrink;
+        float q1y = ccy + (p1[1] - ccy) * shrink;
+        float q1z = ccz + (p1[2] - ccz) * shrink;
+        float q2x = ccx + (p2[0] - ccx) * shrink;
+        float q2y = ccy + (p2[1] - ccy) * shrink;
+        float q2z = ccz + (p2[2] - ccz) * shrink;
+        float q3x = ccx + (p3[0] - ccx) * shrink;
+        float q3y = ccy + (p3[1] - ccy) * shrink;
+        float q3z = ccz + (p3[2] - ccz) * shrink;
+
+        // 四条边带：外框相邻两点 + 对应内框两点
+        addQuad(builder, color, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2],
+                q1x, q1y, q1z, q0x, q0y, q0z);
+        addQuad(builder, color, p1[0], p1[1], p1[2], p2[0], p2[1], p2[2],
+                q2x, q2y, q2z, q1x, q1y, q1z);
+        addQuad(builder, color, p2[0], p2[1], p2[2], p3[0], p3[1], p3[2],
+                q3x, q3y, q3z, q2x, q2y, q2z);
+        addQuad(builder, color, p3[0], p3[1], p3[2], p0[0], p0[1], p0[2],
+                q0x, q0y, q0z, q3x, q3y, q3z);
+    }
+
+    /** 计算内框相对外框中心的缩放系数，使边框实际宽度为 frame（格）。 */
+    private static float innerShrink(float frame, float[] p0, float[] p1,
+                                     float[] p2, float[] p3)
+    {
+        // 取第一条边的长度作为面边长（正方形面）
+        float dx = p1[0] - p0[0];
+        float dy = p1[1] - p0[1];
+        float dz = p1[2] - p0[2];
+        float side = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (side <= 0.0F)
+        {
+            return 0.0F;
+        }
+        // 内框边长 = side - 2*frame，缩放系数 = 内框边长 / 外框边长
+        return Math.max(0.0F, (side - 2.0F * frame) / side);
     }
 
     /** 扫描单个区块中与范围框相交的部分，返回命中坐标（不可变快照）。 */
@@ -642,13 +1046,16 @@ public class WorldAssistantRenderer implements IRenderer
     }
 
     private static String buildConfigKey(WorldAssistantRange r, boolean fluids, boolean trench,
-                                         List<BlockState> blockList)
+                                         List<BlockState> blockList, WorldAssistMode mode,
+                                         float lineWidth)
     {
         StringBuilder sb = new StringBuilder();
         sb.append(r.minX).append(',').append(r.minY).append(',').append(r.minZ).append(';')
           .append(r.maxX).append(',').append(r.maxY).append(',').append(r.maxZ)
           .append("|f=").append(fluids)
           .append("|t=").append(trench)
+          .append("|m=").append(mode.getStringValue())
+          .append("|w=").append(lineWidth)
           .append("|b=");
         for (BlockState state : blockList)
         {

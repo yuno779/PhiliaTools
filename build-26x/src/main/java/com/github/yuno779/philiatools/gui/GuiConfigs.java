@@ -87,6 +87,7 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
                     Configs.Features.QUICK_MINE_MULTIPLIER,
                     Configs.Features.SHOW_ENABLED_FEATURES_FILTER,
                     Configs.Features.SHOW_PLAYER_POSITIONS_EDGE_DISTANCE,
+                    Configs.Features.WORLD_ASSIST_MODE,
                     Configs.Features.WORLD_ASSIST_BLOCKS,
                     Configs.Features.WORLD_ASSIST_FLUIDS,
                     Configs.Features.WORLD_ASSIST_RANGE,
