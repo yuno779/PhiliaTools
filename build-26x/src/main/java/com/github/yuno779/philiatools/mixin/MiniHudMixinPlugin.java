@@ -25,6 +25,13 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     private static final String QUICK_SHULKER_CLIENT = "net.kyrptonaught.quickshulker.client.ClientUtil";
     private static final String LPCTOOLS_OLD_RUNNER = "lpctools.tools.fillingAssistant.PlaceBlockTick";
     private static final String LPCTOOLS_NEW_RUNNER = "lpctools.tools.fillingAssistant.FillingAssistantRunner";
+//#if MC<260100
+//$$     private static final String SODIUM_CONTEXT = "net.caffeinemc.mods.sodium.client.render.model.AbstractBlockRenderContext";
+//#else
+    // 26.x 尚未对第三方区块渲染器做验证，不加载可选兼容入口，始终走原版渲染路径
+    private static final String SODIUM_CONTEXT = "";
+//#endif
+    private static boolean sodiumPresent;
     private static boolean miniHudPresent;
     private static boolean litematicaPresent;
     private static boolean litematicaVerifierPresent;
@@ -66,7 +73,7 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
                 || isPresent(QUICK_SHULKER_CLIENT);
         lpcToolsOldPresent = isPresent(LPCTOOLS_OLD_RUNNER);
         lpcToolsNewPresent = isPresent(LPCTOOLS_NEW_RUNNER);
-
+        sodiumPresent = isPresent(SODIUM_CONTEXT);
     }
 
     @Override
@@ -78,6 +85,10 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName)
     {
+        if (mixinClassName.endsWith("BedrockFaceCullCompatMixin"))
+        {
+            return sodiumPresent;
+        }
         if (mixinClassName.endsWith("MiniHudDataStorageMixin")
                 || mixinClassName.endsWith("MiniHudDataManagerMixin"))
         {

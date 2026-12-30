@@ -40,6 +40,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -142,6 +143,8 @@ public class WorldAssistantRenderer implements IRenderer
         /** 该缓存创建时绑定的绘制管线；与模式一一对应，切换模式会整体重建。 */
         final RenderPipeline pipeline;
         final Set<BlockPos> hits = new HashSet<>();
+        /** 仅由下落方块预警产生的命中，方块变化时按整列替换用；与基础命中互斥。 */
+        final Set<BlockPos> fallingHits = new HashSet<>();
         boolean dirty = true;
         boolean uploaded = false;
 
@@ -198,6 +201,8 @@ public class WorldAssistantRenderer implements IRenderer
     private boolean activeFluids;
     private boolean activeTrench;
     private Set<Block> activeSelected = new HashSet<>();
+    private boolean activeFallingWarning;
+    private int activeFallingHeight;
 
     /** 管线按模式选取，供重建缓存时传入。 */
     private static RenderPipeline pipelineFor(WorldAssistMode mode)
@@ -241,9 +246,8 @@ public class WorldAssistantRenderer implements IRenderer
         }
 
         BlockPos snapshot = pos.immutable();
-        boolean matches = matchesState(newState, this.activeSelected, this.activeFluids);
         boolean changed;
-        if (matches)
+        if (matchesBaseState(newState, this.activeSelected, this.activeFluids))
         {
             changed = cache.hits.add(snapshot);
         }
@@ -251,10 +255,61 @@ public class WorldAssistantRenderer implements IRenderer
         {
             changed = cache.hits.remove(snapshot);
         }
+
+        // 预警按连续竖直柱判定，单个方块变化可能让整柱跨过阈值，
+        // 因此重算该 (x, z) 列在范围内的预警段，只替换这一列的预警命中。
+        if (this.activeFallingWarning)
+        {
+            changed |= refreshFallingColumn(cache, pos.getX(), pos.getZ(), range,
+                                            this.activeTrench, this.activeFallingHeight);
+        }
         if (changed)
         {
             cache.dirty = true;
         }
+    }
+
+    /** 重算单列预警段，并同步该列在缓存中的预警命中；返回是否发生变化。 */
+    private boolean refreshFallingColumn(ChunkCache cache, int x, int z,
+                                         WorldAssistantRange range, boolean trench,
+                                         int fallingHeight)
+    {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null)
+        {
+            return false;
+        }
+
+        List<BlockPos> oldHits = new ArrayList<>();
+        for (BlockPos p : cache.fallingHits)
+        {
+            if (p.getX() == x && p.getZ() == z)
+            {
+                oldHits.add(p);
+            }
+        }
+        List<BlockPos> newHits = collectFallingColumnHits(level, x, z, range,
+                                                          trench, fallingHeight);
+        boolean changed = false;
+        for (BlockPos p : oldHits)
+        {
+            if (!newHits.contains(p))
+            {
+                cache.hits.remove(p);
+                cache.fallingHits.remove(p);
+                changed = true;
+            }
+        }
+        for (BlockPos p : newHits)
+        {
+            // 仅在原先未被基础规则命中时加入，避免两套命中来源互相覆盖。
+            if (cache.hits.add(p))
+            {
+                cache.fallingHits.add(p);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /** 当前帧的渲染参数，由 {@link #prepareFrame()} 计算，绘制阶段只读。 */
@@ -285,13 +340,10 @@ public class WorldAssistantRenderer implements IRenderer
 
     /**
      * 方块模式的绘制入口，由 {@code WorldAssistantFinalPassMixin} 在 1.21.11 的
-     * {@code LevelRenderer.renderLevel} 中、透明几何渲染完成之后、透明合成之前调用。
-     * 传入的 {@code translucent} 是 framegraph 的 translucent target，水/玻璃都画在这里。
+     * {@code LevelRenderer.method_62214} 中第二次 {@code renderGroup}（TRANSLUCENT 水/玻璃）之前调用。
      *
-     * <p>1.21.11 用 transparency.json 屏幕后处理按深度把各层 blend 回 main。框若画在 main
-     * 就会作为 "Main 层" 被水覆盖（dev81/82/83 三次换时机均失败的根因）。正解是把框画到
-     * translucent target，与水同层且在水之后绘制；该 target 的深度在 addMainPass 里从 main
-     * 复制了不透明几何深度，所以墙仍按 LEQUAL 挡住框——满足「墙挡框、水不挡框」。
+     * <p>此时不透明几何（墙）已写入深度并按 LEQUAL 挡住框，水与玻璃尚未绘制不会覆盖框；
+     * 框直接画在 framegraph 当前绑定的 main target，无需额外 pass，满足「墙挡框、水不挡框」且无卡顿。
      *
      * <p>由 mixin 的静态转发调用，故需取 {@link #activeInstance}。
      */
@@ -364,6 +416,8 @@ public class WorldAssistantRenderer implements IRenderer
 
         boolean fluids = Configs.Features.WORLD_ASSIST_FLUIDS.getBooleanValue();
         boolean trench = Configs.Features.WORLD_ASSIST_TRENCH.getBooleanValue();
+        boolean fallingWarning = Configs.Features.WORLD_ASSIST_FALLING_WARNING.getBooleanValue();
+        int fallingHeight = Configs.Features.WORLD_ASSIST_FALLING_HEIGHT.getIntegerValue();
         WorldAssistMode mode = (WorldAssistMode) Configs.Features.WORLD_ASSIST_MODE.getOptionListValue();
         // 穿墙高亮线框必须始终可见：强制不透明 alpha，避免配置中的 alpha=0
         // （例如被颜色选择器保存成 "#00RRGGBB" 8 位 ARGB）导致线框完全透明而看不见。
@@ -377,7 +431,7 @@ public class WorldAssistantRenderer implements IRenderer
         {
             selected.add(state.getBlock());
         }
-        if (selected.isEmpty() && !fluids)
+        if (selected.isEmpty() && !fluids && !fallingWarning)
         {
             clearAll();
             return null;
@@ -387,8 +441,11 @@ public class WorldAssistantRenderer implements IRenderer
         this.activeFluids = fluids;
         this.activeTrench = trench;
         this.activeSelected = selected;
+        this.activeFallingWarning = fallingWarning;
+        this.activeFallingHeight = fallingHeight;
 
-        String configKey = buildConfigKey(range, fluids, trench, blockList, mode, lineWidth);
+        String configKey = buildConfigKey(range, fluids, trench, blockList, mode, lineWidth,
+                                          fallingWarning, fallingHeight);
         if (level != this.lastLevel || !configKey.equals(this.lastConfigKey))
         {
             clearAll();
@@ -405,7 +462,8 @@ public class WorldAssistantRenderer implements IRenderer
             cleanupUnloaded(level);
             // 跟随清理周期检测区块实例替换（Bobby 假区块 ↔ 真实区块），
             // 避免每帧遍历全部缓存带来的开销；玩家回来后最多半秒即可同步。
-            reconcileChangedChunks(level, range, fluids, trench, selected, mode);
+            reconcileChangedChunks(level, range, fluids, trench, selected, mode,
+                                   fallingWarning, fallingHeight);
             this.lastCleanupMs = now;
         }
 
@@ -417,7 +475,8 @@ public class WorldAssistantRenderer implements IRenderer
             rebuildQueue(pcx, pcz);
             this.lastRebuildMs = now;
         }
-        scanBudgetFrame(level, range, fluids, trench, selected, mode);
+        scanBudgetFrame(level, range, fluids, trench, selected, mode,
+                        fallingWarning, fallingHeight);
 
         return new RenderData(level, mode, color, lineWidth, RenderUtils.camPos());
     }
@@ -538,7 +597,8 @@ public class WorldAssistantRenderer implements IRenderer
      */
     private void reconcileChangedChunks(ClientLevel level, WorldAssistantRange range,
                                         boolean fluids, boolean trench, Set<Block> selected,
-                                        WorldAssistMode mode)
+                                        WorldAssistMode mode, boolean fallingWarning,
+                                        int fallingHeight)
     {
         if (this.chunkCaches.isEmpty())
         {
@@ -580,7 +640,10 @@ public class WorldAssistantRenderer implements IRenderer
             if (chunk != null && !chunk.isEmpty())
             {
                 ChunkCache fresh = new ChunkCache(chunk, pipelineFor(mode));
-                fresh.hits.addAll(scanChunk(chunk, cx, cz, range, fluids, trench, selected));
+                Set<BlockPos> falling = new HashSet<>();
+                fresh.hits.addAll(scanChunk(chunk, cx, cz, range, fluids, trench, selected,
+                                            fallingWarning, fallingHeight, falling));
+                fresh.fallingHits.addAll(falling);
                 this.chunkCaches.put(key, fresh);
             }
         }
@@ -588,7 +651,8 @@ public class WorldAssistantRenderer implements IRenderer
 
     /** 在时间预算内扫描队列里的一小批区块。 */
     private void scanBudgetFrame(ClientLevel level, WorldAssistantRange range, boolean fluids,
-                                 boolean trench, Set<Block> selected, WorldAssistMode mode)
+                                 boolean trench, Set<Block> selected, WorldAssistMode mode,
+                                 boolean fallingWarning, int fallingHeight)
     {
         long deadline = System.nanoTime() + SCAN_BUDGET_NANOS;
         while (this.scanIndex < this.scanQueue.size() && System.nanoTime() < deadline)
@@ -606,9 +670,12 @@ public class WorldAssistantRenderer implements IRenderer
             {
                 continue;
             }
-            Set<BlockPos> hits = scanChunk(chunk, cx, cz, range, fluids, trench, selected);
+            Set<BlockPos> falling = new HashSet<>();
+            Set<BlockPos> hits = scanChunk(chunk, cx, cz, range, fluids, trench, selected,
+                                           fallingWarning, fallingHeight, falling);
             ChunkCache cache = new ChunkCache(chunk, pipelineFor(mode));
             cache.hits.addAll(hits);
+            cache.fallingHits.addAll(falling);
             cache.dirty = true;
             this.chunkCaches.put(key, cache);
         }
@@ -1077,7 +1144,9 @@ public class WorldAssistantRenderer implements IRenderer
     /** 扫描单个区块中与范围框相交的部分，返回命中坐标（不可变快照）。 */
     private static Set<BlockPos> scanChunk(LevelChunk chunk, int cx, int cz,
                                            WorldAssistantRange range, boolean fluids,
-                                           boolean trench, Set<Block> selected)
+                                           boolean trench, Set<Block> selected,
+                                           boolean fallingWarning, int fallingHeight,
+                                           Set<BlockPos> fallingOut)
     {
         int minX = trench ? range.minX - 1 : range.minX;
         int maxX = trench ? range.maxX + 1 : range.maxX;
@@ -1098,6 +1167,7 @@ public class WorldAssistantRenderer implements IRenderer
         {
             for (int z = blockMinZ; z <= blockMaxZ; z++)
             {
+                // 原有筛选：选择方块与含水方块
                 for (int y = minY; y <= maxY; y++)
                 {
                     if (!inSearchArea(x, y, z, range, trench))
@@ -1112,9 +1182,47 @@ public class WorldAssistantRenderer implements IRenderer
                         continue;
                     }
 
-                    if (matchesState(state, selected, fluids))
+                    if (matchesBaseState(state, selected, fluids))
                     {
                         hits.add(pos.immutable());
+                    }
+                }
+
+                // 下落方块预警：连续可下落方块柱的高度（格数）达到或超过阈值时，
+                // 整柱全部高亮，未达阈值的柱与其余方块不高亮。
+                if (fallingWarning)
+                {
+                    int runStart = -1;
+                    for (int y = minY; y <= maxY + 1; y++)
+                    {
+                        boolean falling = false;
+                        if (y <= maxY && inSearchArea(x, y, z, range, trench))
+                        {
+                            pos.set(x, y, z);
+                            falling = isFallingBlock(chunk.getBlockState(pos));
+                        }
+                        if (falling)
+                        {
+                            if (runStart < 0)
+                            {
+                                runStart = y;
+                            }
+                        }
+                        else if (runStart >= 0)
+                        {
+                            if (y - runStart >= fallingHeight)
+                            {
+                                for (int fy = runStart; fy < y; fy++)
+                                {
+                                    BlockPos p = new BlockPos(x, fy, z);
+                                    if (hits.add(p))
+                                    {
+                                        fallingOut.add(p);
+                                    }
+                                }
+                            }
+                            runStart = -1;
+                        }
                     }
                 }
             }
@@ -1122,9 +1230,55 @@ public class WorldAssistantRenderer implements IRenderer
         return hits;
     }
 
+    /** 单列连续可下落方块段；段长达到或超过阈值时整段返回。 */
+    private static List<BlockPos> collectFallingColumnHits(ClientLevel level, int x, int z,
+                                                            WorldAssistantRange range,
+                                                            boolean trench, int fallingHeight)
+    {
+        List<BlockPos> hits = new ArrayList<>();
+        LevelChunk chunk = level.getChunkSource().getChunk(x >> 4, z >> 4,
+                                                           ChunkStatus.FULL, false);
+        if (chunk == null || chunk.isEmpty())
+        {
+            return hits;
+        }
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int runStart = -1;
+        for (int y = range.minY; y <= range.maxY + 1; y++)
+        {
+            boolean falling = false;
+            if (y <= range.maxY && inSearchArea(x, y, z, range, trench))
+            {
+                pos.set(x, y, z);
+                falling = isFallingBlock(chunk.getBlockState(pos));
+            }
+            if (falling)
+            {
+                if (runStart < 0)
+                {
+                    runStart = y;
+                }
+            }
+            else if (runStart >= 0)
+            {
+                if (y - runStart >= fallingHeight)
+                {
+                    for (int fy = runStart; fy < y; fy++)
+                    {
+                        hits.add(new BlockPos(x, fy, z));
+                    }
+                }
+                runStart = -1;
+            }
+        }
+        return hits;
+    }
+
     private static String buildConfigKey(WorldAssistantRange r, boolean fluids, boolean trench,
                                          List<BlockState> blockList, WorldAssistMode mode,
-                                         float lineWidth)
+                                         float lineWidth, boolean fallingWarning,
+                                         int fallingHeight)
     {
         StringBuilder sb = new StringBuilder();
         sb.append(r.minX).append(',').append(r.minY).append(',').append(r.minZ).append(';')
@@ -1133,6 +1287,8 @@ public class WorldAssistantRenderer implements IRenderer
           .append("|t=").append(trench)
           .append("|m=").append(mode.getStringValue())
           .append("|w=").append(lineWidth)
+          .append("|fw=").append(fallingWarning)
+          .append("|fh=").append(fallingHeight)
           .append("|b=");
         for (BlockState state : blockList)
         {
@@ -1164,13 +1320,26 @@ public class WorldAssistantRenderer implements IRenderer
         return withinExpanded && !insideBox;
     }
 
-    private static boolean matchesState(BlockState state, Set<Block> selected, boolean fluids)
+    private static boolean matchesBaseState(BlockState state, Set<Block> selected, boolean fluids)
     {
         if (selected.contains(state.getBlock()))
         {
             return true;
         }
         return fluids && isWaterBearing(state);
+    }
+
+    /** 用原版 Fallable 接口识别可下落方块，只统计活塞可正常推动搬运的类型
+     *  （NORMAL / PUSH_ONLY），自动排除一碰即破坏或弹出的钟乳石、硫磺石笋、
+     *  冰锥等，不硬编码方块名单。 */
+    private static boolean isFallingBlock(BlockState state)
+    {
+        if (!(state.getBlock() instanceof Fallable))
+        {
+            return false;
+        }
+        PushReaction reaction = state.getPistonPushReaction();
+        return reaction == PushReaction.NORMAL || reaction == PushReaction.PUSH_ONLY;
     }
 
     /**

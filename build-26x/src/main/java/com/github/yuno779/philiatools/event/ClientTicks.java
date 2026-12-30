@@ -19,6 +19,7 @@ public final class ClientTicks implements IClientTickHandler
     private String lastSeed = null;
     private boolean lastLevelActive = false;
     private boolean lastHadRealServux = false;
+    private boolean lastTransparentBedrock = false;
     private CompletableFuture<List<LocalStructureGenerator.GeneratedStructure>> pendingGeneration = null;
 
     // Performance: structure placement depends ONLY on the seed and the
@@ -53,6 +54,17 @@ public final class ClientTicks implements IClientTickHandler
             return;
         }
         this.lastLevelActive = true;
+
+        boolean transparentBedrock = Configs.Features.TRANSPARENT_BEDROCK.getBooleanValue();
+        if (transparentBedrock != this.lastTransparentBedrock)
+        {
+            this.lastTransparentBedrock = transparentBedrock;
+//#if MC<260200
+//$$            mc.levelRenderer.allChanged();
+//#else
+            mc.levelExtractor.allChanged();
+//#endif
+        }
 
         LpcQuickShulkerBridge.tick();
         LpcHudBridge.tick();

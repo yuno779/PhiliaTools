@@ -65,7 +65,10 @@
     "WorldAssistantFinalPassMixin",
     "WaterWallProtectionMixin",
     "SnowLayerVerifierMixin",
-    "SnowLayerOverlayMixin"
+    "SnowLayerOverlayMixin",
+    "BlockModelShaperMixin",
+    "BedrockFaceCullMixin",
+    "BedrockFaceCullCompatMixin"
   ],
   "injectors": {
     "defaultRequire": 1

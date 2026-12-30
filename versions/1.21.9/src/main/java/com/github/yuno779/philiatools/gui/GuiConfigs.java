@@ -92,7 +92,8 @@ public class GuiConfigs extends GuiConfigsBase
                     Configs.Features.WORLD_ASSIST_RANGE,
                     Configs.Features.WORLD_ASSIST_TRENCH,
                     Configs.Features.WORLD_ASSIST_COLOR,
-                    Configs.Features.WORLD_ASSIST_LINE_WIDTH));
+                    Configs.Features.WORLD_ASSIST_LINE_WIDTH,
+                    Configs.Features.WORLD_ASSIST_FALLING_HEIGHT));
         }
         else if (tab == ConfigGuiTab.FEATURES)
         {

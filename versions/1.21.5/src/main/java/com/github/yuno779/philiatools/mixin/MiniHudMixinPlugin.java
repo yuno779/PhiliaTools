@@ -25,6 +25,8 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     private static final String QUICK_SHULKER_CLIENT = "net.kyrptonaught.quickshulker.client.ClientUtil";
     private static final String LPCTOOLS_OLD_RUNNER = "lpctools.tools.fillingAssistant.PlaceBlockTick";
     private static final String LPCTOOLS_NEW_RUNNER = "lpctools.tools.fillingAssistant.FillingAssistantRunner";
+    private static final String SODIUM = "sodium";
+    private static boolean sodiumPresent;
     private static boolean miniHudPresent;
     private static boolean litematicaPresent;
     private static boolean litematicaVerifierPresent;
@@ -66,7 +68,7 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
                 || isPresent(QUICK_SHULKER_CLIENT);
         lpcToolsOldPresent = isPresent(LPCTOOLS_OLD_RUNNER);
         lpcToolsNewPresent = isPresent(LPCTOOLS_NEW_RUNNER);
-
+        sodiumPresent = FabricLoader.getInstance().isModLoaded(SODIUM);
     }
 
     @Override
@@ -78,6 +80,10 @@ public final class MiniHudMixinPlugin implements IMixinConfigPlugin
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName)
     {
+        if (mixinClassName.endsWith("BedrockFaceCullCompatMixin"))
+        {
+            return sodiumPresent;
+        }
         if (mixinClassName.endsWith("MiniHudDataStorageMixin")
                 || mixinClassName.endsWith("MiniHudDataManagerMixin"))
         {

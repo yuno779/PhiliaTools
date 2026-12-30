@@ -191,6 +191,14 @@ public class Configs implements IConfigHandler
                 new ConfigBooleanHotkeyedSnowLayerAir("snowLayerAirEnabled", false, "")
                         .apply(Reference.CONFIG_PREFIX_GENERIC);
 
+        // 下落方块预警：高亮范围内高度达到阈值的连续可下落方块柱。默认关闭。
+        public static final ConfigBooleanHotkeyed WORLD_ASSIST_FALLING_WARNING =
+                toggle("worldAssistFallingWarningEnabled", false);
+
+        // 透明基岩：将基岩显示为带框透明方块。默认关闭。
+        public static final ConfigBooleanHotkeyed TRANSPARENT_BEDROCK =
+                toggle("transparentBedrockEnabled", false);
+
         // 世吞运维助手参数（均在「通用」页）。这些值随配置持久化，退出客户端不清空，
         // 只在玩家手动编辑或点击「同步投影选区」时改变。
         // 模式选择：线框模式 / 方块模式，共用同一套命中筛选逻辑，只改变绘制表现。
@@ -214,7 +222,9 @@ public class Configs implements IConfigHandler
         public static final ConfigDouble WORLD_ASSIST_LINE_WIDTH =
                 new ConfigDouble("worldAssistLineWidth", 2.0, 0.5, 10.0)
                         .apply(Reference.CONFIG_PREFIX_GENERIC);
-
+        public static final ConfigInteger WORLD_ASSIST_FALLING_HEIGHT =
+                new ConfigInteger("worldAssistFallingHeight", 7, 1, 320)
+                        .apply(Reference.CONFIG_PREFIX_GENERIC);
         public static final List<ConfigBooleanHotkeyed> TOGGLES = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
                 MOVE_MODE, WATER_INFO, TRIDENT_INFO, SERVER_LIST_REFRESH,
@@ -225,7 +235,7 @@ public class Configs implements IConfigHandler
                 DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
                 REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
                 WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST, WATER_WALL_PROTECTION, VERIFY_COMPAT,
-                SNOW_LAYER_AIR);
+                SNOW_LAYER_AIR, WORLD_ASSIST_FALLING_WARNING, TRANSPARENT_BEDROCK);
 
         public static final List<IConfigBase> OPTIONS = ImmutableList.of(
                 FLIGHT, MINING_SPEED, MINING_SPEED_ANY_GAME_MODE, PATH_PLACE, PATH_PLACE_PREDICT,
@@ -237,7 +247,7 @@ public class Configs implements IConfigHandler
                 DISABLE_VIEW_OBSTRUCTION, DISABLE_VIEW_DISTORTION, BETTER_DAMAGE_SHAKE,
                 REMOVE_GUI_BACKGROUND, PORTAL_GUI, DISABLE_SLOWDOWN, DISABLE_SLOWDOWN_ENHANCED,
                 WALK_ON_SURFACE, IMMUNE_ALL_DAMAGE, WORLD_ASSIST, WATER_WALL_PROTECTION, VERIFY_COMPAT,
-                SNOW_LAYER_AIR);
+                SNOW_LAYER_AIR, WORLD_ASSIST_FALLING_WARNING, TRANSPARENT_BEDROCK);
 
         /** 「禁用」分页：功能名标注为「禁用 XX」的开关（含改名后的禁用GUI背景）。 */
         public static final List<IConfigBase> DISABLE_OPTIONS = ImmutableList.of(
@@ -277,6 +287,7 @@ public class Configs implements IConfigHandler
             .add(Features.WORLD_ASSIST_TRENCH)
             .add(Features.WORLD_ASSIST_COLOR)
             .add(Features.WORLD_ASSIST_LINE_WIDTH)
+            .add(Features.WORLD_ASSIST_FALLING_HEIGHT)
             .addAll(Hotkeys.HOTKEY_LIST)
             .build();
 
@@ -305,6 +316,7 @@ public class Configs implements IConfigHandler
             .add(Features.WORLD_ASSIST_TRENCH)
             .add(Features.WORLD_ASSIST_COLOR)
             .add(Features.WORLD_ASSIST_LINE_WIDTH)
+            .add(Features.WORLD_ASSIST_FALLING_HEIGHT)
             .add(Features.WATER_WALL_PROTECTION)
             .add(Features.VERIFY_COMPAT)
             .add(Features.SNOW_LAYER_AIR)
